@@ -12,7 +12,7 @@ The page is served from a local HTTP server so those URLs resolve.
 
 Barcode decoding loads ZXing from cdn.jsdelivr.net; without network that step is skipped.
 """
-import asyncio, datetime, functools, http.server, json, pathlib, sys, threading
+import asyncio, datetime, functools, http.server, json, pathlib, re, sys, threading
 from playwright.async_api import async_playwright
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -628,6 +628,10 @@ async def main():
         await page.wait_for_timeout(200)
 
         print("meal plan")
+        await page.evaluate("""() => { const s = JSON.parse(localStorage.getItem('pm-local')), d = n => { const t = new Date(); t.setDate(t.getDate() + n); return t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0'); };
+          s.items['i-sea-bream'] = {...s.items['i-sea-bream'], qty: 2, expirationDate: d(-2), expirationSource: 'manual', expirationRaw: 'USE BY ' + d(-2)};
+          s.items['i-potatoes'] = {...s.items['i-potatoes'], bought: d(-12), expirationDate: null};
+          localStorage.setItem('pm-local', JSON.stringify(s)); }""")
         await load("#meals")
         await page.click("#pmode [data-m=multi]")
         await page.click("#pgo")
@@ -651,7 +655,18 @@ async def main():
         await page.screenshot(path=str(OUT / "5-plan.png"))
         prompt = await page.evaluate("window.__prompts[window.__prompts.length-1]")
         check("what is in my kitchen. Today" in prompt, "plan prompt has no built-in location")
-        check("| expires 2027-01" in prompt and "expire soonest first" in prompt, "plan prompt passes expiry dates")
+        check("| expires 2027-01" in prompt and "expires soonest first" in prompt, "plan prompt passes expiry dates")
+        check(re.search(r"\| expires 20\d\d-\d\d(-\d\d)? \((today|tomorrow|in \d+ days)\)", prompt) is not None, "plan prompt gives days left")
+        inv = prompt.split("MY KITCHEN (")[1].split("Always available")[0].strip().split("\n")[1:]
+        check(inv and inv[0].startswith("i-sea-bream |") and "EXPIRED 2 days ago" in inv[0] and 'printed "USE BY' in inv[0], "expired item is listed first, marked expired with its printed label")
+        dated = [l for l in inv if "| expires " in l or "EXPIRED" in l]
+        check(inv[:len(dated)] == dated, "dated items come before undated ones")
+        pot = next((l for l in inv if l.startswith("i-potatoes |")), "")
+        check("| bought 12 days ago" in pot, f"plan prompt says how long ago an item was bought ({pot!r})")
+        check("Items marked EXPIRED" in prompt and "Items without a date: judge how long they keep" in prompt, "plan prompt has the expired and undated rules")
+        bream = page.locator("#pout article >> nth=0 >> .chip", has_text="Sea bream")
+        check(await bream.count() == 1 and "expired" in await bream.inner_text() and "need" in (await bream.get_attribute("class")), "expired ingredient is flagged on the meal card")
+        await page.locator("#pout article >> nth=0").screenshot(path=str(OUT / "5c-plan-expired.png"))
 
         print("location setting")
         check(not await page.is_visible("#pwhere"), "meal options start folded")

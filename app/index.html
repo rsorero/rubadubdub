@@ -1932,15 +1932,33 @@ function kitText(kit){
   return'Only this equipment is available: '+(kit||[]).map(KITN).join(', ')+'. Do not use any other appliance (for example no oven or hob unless listed).';
 }
 const foodNow=()=>items().filter(i=>+i.qty>0&&i.food!==false&&locOf(i)!=='household');
-function invLines(food){
-  return food.map(i=>{const inf=S.info[i.id]||{},a=inf.allergens,n=inf.nutrition;
-    return i.id+' | '+i.name+' | '+fq(i.qty)+' '+i.unit+(inf.size?' (pack '+inf.size+')':'')+' | '+LOCN[locOf(i)]
-      +(a&&a.length?' | contains '+a.join(', '):'')+(isExp(i.expirationDate)?' | expires '+i.expirationDate:'')+(n&&n.kcal!=null?' | per100 '+NK.filter(k=>n[k]!=null).map(k=>k+' '+fq(n[k])).join(' '):'')}).join('\n');
+// when the item was last bought or added, as YYYY-MM-DD, or ''
+const boughtOn=i=>{const d=String(i.bought||i.added||'');return/^\d{4}-\d\d-\d\d$/.test(d)&&d<=localDay()?d:''};
+const agoTxt=n=>n===0?'today':n===1?'yesterday':n+' days ago';
+// expiry for the meal prompts: the date with the days left worked out, and the printed label when past it
+function expTxt(i){
+  const x=expState(i);if(!x)return'';
+  if(x.n<0)return' | EXPIRED '+agoTxt(-x.n)+' ('+x.d+(i.expirationRaw?', printed "'+String(i.expirationRaw).slice(0,40)+'"':'')+')';
+  return' | expires '+x.d+' ('+(x.n===0?'today':x.n===1?'tomorrow':'in '+x.n+' days')+')';
 }
+// soonest expiry first (expired at the top), then undated items, longest in the kitchen first
+function byFreshness(food){
+  const k=i=>{const x=expState(i);if(x)return[0,x.n];const b=boughtOn(i);return[1,b?daysLeft(b):1]};
+  return food.slice().sort((a,b)=>{const p=k(a),q=k(b);return p[0]-q[0]||p[1]-q[1]||a.name.localeCompare(b.name)});
+}
+function invLines(food){
+  return byFreshness(food).map(i=>{const inf=S.info[i.id]||{},a=inf.allergens,n=inf.nutrition,b=boughtOn(i);
+    return i.id+' | '+i.name+' | '+fq(i.qty)+' '+i.unit+(inf.size?' (pack '+inf.size+')':'')+' | '+LOCN[locOf(i)]
+      +(a&&a.length?' | contains '+a.join(', '):'')+expTxt(i)+(b?' | bought '+agoTxt(-daysLeft(b)):'')
+      +(n&&n.kcal!=null?' | per100 '+NK.filter(k=>n[k]!=null).map(k=>k+' '+fq(n[k])).join(' '):'')}).join('\n');
+}
+const INVHEAD='id | item | amount on hand | where kept | allergens | expiry | when bought | nutrition per 100 g; listed soonest to expire first';
 const MEALSHAPE=sv=>`{"day":1,"slot":"dinner","title":"","summary":"one appetising line","time_min":30,"servings":${sv},"equipment":["hob"],"uses":[{"id":"kitchen id","amount":"human amount, e.g. 1 fillet (200 g)","qty_used":0.5,"grams":200,"n100":[0,0,0,0,0,0,0,0]}],"buy":[{"name":"","amount":"","grams":100,"n100":[0,0,0,0,0,0,0,0]}],"steps":["short step"]}`;
 const NOPT=3; // options offered for one meal
 const RULES=`- Respect my notes strictly, including allergies and intolerances. The "contains" column lists each product's allergens.
-- Where it fits, use items that expire soonest first ("expires" gives the date; YYYY-MM means the end of that month).
+- Freshness: "expires" gives the date and the days left (YYYY-MM means the end of that month). Use what expires soonest first, and in a multi-day plan put each item on a day before its date.
+- Items without a date: judge how long they keep from the kind of food, where they're kept and when they were bought (roughly: fresh fish, mince and opened fresh dairy 1 to 2 days in the fridge; other fresh meat 2 to 3; leafy greens, herbs, berries and soft cheese 3 to 5; most fruit, veg and eggs 1 to 3 weeks; hard cheese, roots and onions weeks; frozen, tinned and dry goods months). Treat one that is near the end like an item expiring soon. Bought dates can be from the latest restock, so older stock may be there too.
+- Items marked EXPIRED are past their date. Never use them if they are meat, fish, eggs, dairy, a ready meal, anything fresh or anything with a use-by date. A shelf-stable item past a best-before date (dry goods, tins, condiments) may be used; if you use one, say so in "summary", e.g. "The rice is past its best-before date; check it first."
 - Use only the kitchen equipment listed; "equipment" lists what the recipe uses.
 - Across the whole plan the total qty_used of a kitchen item must never exceed what I have. qty_used is in that item's own unit, fractions allowed (e.g. 0.5 of a 1 pack, 0.3 of 1.04 kg).
 - grams: total weight in grams (ml for liquids) of that ingredient in the whole recipe, all servings together. Use the pack size to convert.
@@ -1996,7 +2014,7 @@ async function genPlan(){
   const favs=$('#pfav').checked?Object.values(S.favs).filter(f=>slots.includes(f.slot)||f.slot==='dinner'||f.slot==='lunch').slice(0,20):[];
   const favTxt=favs.length?`\nMY FAVOURITE DISHES (I like repeating these. Use one or more when it fits the slot and my kitchen, keep its title and recipe, and adapt amounts; never repeat a favourite twice in one plan):\n${favs.map(f=>'- '+f.title+' ('+f.slot+'; '+f.uses.map(u=>u.name).slice(0,6).join(', ')+')').join('\n')}\n`:'';
   const prompt=`You plan home-cooked meals from what is in my kitchen${homeText()}. Today is ${today()}.
-MY KITCHEN (id | item | amount on hand | where kept | allergens | nutrition per 100 g):
+MY KITCHEN (${INVHEAD}):
 ${invLines(food)||'(empty)'}
 Always available without listing: salt, black pepper, water.
 
@@ -2008,7 +2026,6 @@ My notes: ${note||'none'}
 ${favTxt}
 RULES
 ${RULES}
-- Use the most perishable things first (fresh fish and meat, herbs, leafy greens, soft cheese, opened dairy); in a multi-day plan, earlier days get the most perishable.
 - Each meal is a different dish; vary proteins and styles. Biscuits, sweets and snacks only for snack or breakfast slots or as a side.
 ${multi?'':`- These are ${NOPT} alternatives, not a plan: each may use my kitchen on its own (the qty_used limit applies per option). Rank them best first by how well they fit: using what expires soonest, needing little or nothing to buy, the nutrition focus and the time. Give each "rank" (1 = best) and "why": one short line on why it ranks there, e.g. "Uses the fish before it expires, nothing to buy".
 `}Reply with JSON only:
@@ -2032,7 +2049,8 @@ ${multi?'':`- These are ${NOPT} alternatives, not a plan: each may use my kitche
 function mealHTML(p,m,k){
   const N=mealNut(m);
   const short=m.uses.filter(u=>{const it=S.items[u.id];return!m.cooked&&(!it||(+it.qty||0)<u.qty_used-1e-9)});
-  const uses=m.uses.map(u=>{const it=S.items[u.id],sh=short.includes(u);return'<span class="chip'+(sh?' need':'')+'">'+esc(it?it.name:u.name)+(u.amount?' <small>'+esc(u.amount)+'</small>':'')+(sh?' <small>· short</small>':'')+'</span>'}).join('');
+  const uses=m.uses.map(u=>{const it=S.items[u.id],sh=short.includes(u),x=!m.cooked&&it&&expState(it),xt=x&&x.n<=1?x.short:'',xp=x&&x.n<0;
+    return'<span class="chip'+(sh||xp?' need':'')+'">'+esc(it?it.name:u.name)+(u.amount?' <small>'+esc(u.amount)+'</small>':'')+(sh?' <small>· short</small>':'')+(xt?' <small>· '+esc(xt.toLowerCase())+'</small>':'')+'</span>'}).join('');
   const buy=m.buy.map(b=>'<span class="chip need">'+esc(b.name)+(b.amount?' <small>'+esc(b.amount)+'</small>':'')+'</span>').join('');
   const unlisted=m.buy.filter(b=>!shop().some(s=>!s.done&&norm(s.name)===norm(b.name))).length;
   const ing=[...m.uses.map(u=>[S.items[u.id]?S.items[u.id].name:u.name,u.amount,'']),...m.buy.map(b=>[b.name,b.amount,'to buy'])];
@@ -2212,7 +2230,7 @@ async function applyTweak(){
   const full=x=>({title:x.title,summary:x.summary,time_min:x.time_min,servings:x.servings,equipment:x.equipment||[],uses:x.uses.map(u=>({id:u.id,amount:u.amount,qty_used:u.qty_used,grams:u.grams||0})),buy:x.buy.map(b=>({name:b.name,amount:b.amount,grams:b.grams||0})),steps:x.steps});
   const plan=p.meals.map((x,i)=>x.cooked?{k:i,day:x.day,slot:x.slot,cooked:true,title:x.title,uses:x.uses.map(u=>({id:u.id,qty_used:u.qty_used}))}:{k:i,day:x.day,slot:x.slot,...full(x)});
   const prompt=`You are adjusting a home-cooking meal plan made from my kitchen${homeText()}. Today is ${today()}.
-MY KITCHEN NOW (id | item | amount on hand | where kept | allergens | nutrition per 100 g):
+MY KITCHEN NOW (${INVHEAD}):
 ${invLines(foodNow())||'(empty)'}
 Always available without listing: salt, black pepper, water.
 Kitchen equipment: ${kitText(p.kit||KITP.home)}
