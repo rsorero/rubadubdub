@@ -100,6 +100,19 @@ dark mode.
    - Prices show in euros.
    - Name-based product lookups search only Mercadona's Spanish online shop. Barcode
      lookups use Open Food Facts and work anywhere.
+5. **Push notifications, parked by the owner on 1 December 2026.** Wanted: daily reminders
+   to use the app, and a channel for other notifications later. Details in
+   [rsorero/rubadubdub#9](https://github.com/rsorero/rubadubdub/issues/9).
+   - The artifact can't send browser push itself. Browsers don't let pages in another site's
+     frame ask for notification permission, the frame can't install a service worker, and
+     the CSP blocks outside servers.
+   - Three routes were offered:
+     - Claude app notifications from a daily scheduled task. Only the owner gets them.
+     - A Web Push companion page with its own server. Every household phone can
+       subscribe, but tapping through still opens the app inside claude.ai.
+     - The standalone version (item 1) with Web Push built in. The only route that also
+       removes the claude.ai toolbar, which the owner asked about.
+   - Still to decide: which route, what the reminder covers, and what time it goes out.
 
 ## Backlog
 
