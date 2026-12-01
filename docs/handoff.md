@@ -255,7 +255,7 @@ first live in artifact version 21, carried forward in 22.
   when the prompt contains "different options for one"). Screenshot `5a-options.png`. The
   multi-day header check expects 4: 3 meals plus 1 for the options plan.
 
-### 7. Meals: freshness in the plan prompts (done, not deployed yet)
+### 7. Meals: freshness in the plan prompts (done, deployed 1 December 2026, artifact version 25)
 
 - **Inventory order and fields.** `invLines()` (used by the plan, options and Tweak prompts)
   sorts with `byFreshness()`: dated items soonest first (expired at the top), then undated ones,
