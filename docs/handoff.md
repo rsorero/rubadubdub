@@ -308,9 +308,11 @@ first live in artifact version 21, carried forward in 22.
   selected for a manual copy), WhatsApp (`https://wa.me/?text=`, phone and desktop) and Email
   (`mailto:`, the one non-https link, built from our own text; over about 1800 characters it
   copies the text and opens the email with only a subject).
-- **Not yet confirmed** in the real claude.ai frame: whether Share… shows (the frame may not allow
-  `web-share`), whether Copy reaches the clipboard, and whether the WhatsApp and Email links open
-  from the Claude phone app. Ask the owner which buttons appear on the phone and on desktop.
+- **Confirmed on the phone** (2 December 2026, version 27): the owner says sharing works in the
+  Claude phone app. Which of the sheet's buttons they used wasn't recorded.
+  **Not yet confirmed on desktop** (claude.ai in a browser): whether Share… shows (the frame may not
+  allow `web-share`), whether Copy reaches the clipboard, and whether the WhatsApp and Email links
+  open. Ask the owner which ones work there.
 - **Smoke checks:** "share". Screenshots `9-*`.
 
 ## Look up now (added 27 November 2026, artifact version 20)
