@@ -273,6 +273,19 @@ details.opts .g3:first-of-type label.f{margin-top:4px}
 .rx .expf input[type=date]{min-height:40px;padding:6px 10px}
 .rx .expf .chk{min-height:36px}
 .note{font-size:13px;color:var(--mut);margin:4px 0 0}
+/* a heading with a small action at its end (Share): the row takes the heading's spacing */
+.hrow2{display:flex;align-items:center;justify-content:space-between;gap:6px 10px;flex-wrap:wrap;margin:30px 0 12px}
+.hrow2>h2{margin:0}
+section>.hrow2:first-child{margin-top:4px}
+#pout>.hrow2:first-child{margin-top:22px}
+.shb{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 12px 0 10px;border-radius:999px;border:1.5px solid var(--line);background:none;color:var(--leaf2);font-size:14px}
+.shb svg,.shi svg{width:18px;height:18px;flex:none}
+/* a card's top line: tag and time on the left (they wrap on narrow cards), Share and the star
+   kept together at the right */
+.mhl{display:flex;flex-wrap:wrap;align-items:center;gap:2px 10px;min-width:0}
+.mhi{display:flex;align-items:center;flex:none}
+.mh:has(.mhl){flex-wrap:nowrap}
+.shi{display:inline-grid;place-items:center}
 .shtog{display:flex;flex-wrap:wrap;gap:4px 18px;margin:0 0 8px}
 #shtx{font-size:16px;line-height:1.4;max-height:42vh;white-space:pre-wrap}
 .shacts>*{flex:1 1 calc(50% - 4px)}
@@ -456,7 +469,7 @@ details.hsum[open]>summary::after{content:"Hide"}
   </section>
 
   <section id="v-list" hidden>
-    <h2>Shopping list</h2>
+    <div class="hrow2"><h2>Shopping list</h2><button type="button" class="shb" id="sshare" hidden><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3M7 8l5-5 5 5"/><path d="M5 13v7h14v-7"/></svg>Share</button></div>
     <input class="search" id="sq" type="search" placeholder="Find or add to the list" autocomplete="off" aria-label="Find or add to the list" maxlength="80">
     <div id="sadd" hidden></div>
     <div class="filt multi" id="sfilt" aria-label="Filter by shop" hidden></div>
@@ -1817,18 +1830,18 @@ function renderList(){
   if(B.n&&B.c)q+=(q?' ':'')+'In the basket: ≈ '+eur(B.t)+'.';
   if(q)h+='<p class="listnote">'+esc(q)+'</p>';
   if(done)h+='<div class="acts"><button type="button" class="ghost" data-a="clear">Clear ticked</button><button type="button" class="pri" data-a="stock">Put '+done+' ticked in pantry</button></div>';
-  if(V.length)h+='<button type="button" class="ghost wide" data-a="share">Share the list</button>';
+  $('#sshare').hidden=!V.length;
   $('#slist').innerHTML=h;
   const sg=items().filter(i=>i.food!==false&&isLow(i)&&!onList(i)).sort(byName);
   $('#sugg').innerHTML=sg.length?'<h2>Out or running low</h2><div class="sugg">'+sg.map(i=>'<button type="button" data-sid="'+esc(i.id)+'">+ '+esc(i.name)+'</button>').join('')+'</div>'+(sg.length>1?'<button type="button" class="ghost wide" data-sid="*">Add all '+sg.length+'</button>':''):'';
 }
+$('#sshare').addEventListener('click',()=>shareList());
 $('#sfilt').addEventListener('click',e=>{const b=e.target.closest('[data-st]');if(!b)return;const v=b.dataset.st;
   if(!v)listF.clear();else if(listF.has(v))listF.delete(v);else listF.add(v);renderList()});
 // ticked entries in view: Clear and Put in pantry act on what the shop filter shows
 const tickedS=()=>shop().filter(s=>s.done&&inView(s));
 $('#slist').addEventListener('click',e=>{
   const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a;
-  if(a==='share'){shareList();return}
   if(a==='clear'){for(const s of tickedS()){del('shopping',s.id);logEv('cleared',{itemId:s.itemId,name:s.name,listId:s.id,store:ownStore(s)||null})}return}
   // the entry's amount when it has one (converted to the item's unit), else one of it
   if(a==='stock'){let n=0;for(const s of tickedS()){const it=itOfS(s),st=ownStore(s)?{name:ownStore(s),date:today()}:null,sq=sQty(s);let nx,q;
@@ -2048,8 +2061,8 @@ function mealHTML(p,m,k){
   const facts=[p.opts&&m.rank?(m.rank===1?'<span class="best">Best match</span>':'Option '+m.rank):'',N.ok?'<b>'+Math.round(N.per.kcal||0)+'</b> kcal':'',
     m.cooked?'Cooked':need?need+' to buy':'All in your kitchen'].filter(Boolean).join(' · ');
   return'<article class="card mcard" data-k="'+k+'"><details class="mc" data-key="'+esc(p.id)+'-m'+k+'"><summary><div>'
-   +'<div class="mh"><span class="tag">'+(p.multi?'Day '+m.day+' · ':'')+esc(SLOTN[m.slot]||m.slot)+'</span><span>'+(m.time_min?fq(m.time_min)+' min · ':'')+'serves '+fq(m.servings)
-   +' <button type="button" class="star'+(isFav?' on':'')+'" data-a="fav" aria-pressed="'+isFav+'" aria-label="'+(isFav?'Remove from favourites':'Save to favourites')+'" title="'+(isFav?'In favourites':'Save to favourites')+'">'+(isFav?'★':'☆')+'</button></span></div>'
+   +'<div class="mh"><span class="mhl"><span class="tag">'+(p.multi?'Day '+m.day+' · ':'')+esc(SLOTN[m.slot]||m.slot)+'</span><span>'+(m.time_min?fq(m.time_min)+' min · ':'')+'serves '+fq(m.servings)+'</span></span>'
+   +'<span class="mhi">'+shIcon('data-a="share"',m.title)+'<button type="button" class="star'+(isFav?' on':'')+'" data-a="fav" aria-pressed="'+isFav+'" aria-label="'+(isFav?'Remove from favourites':'Save to favourites')+'" title="'+(isFav?'In favourites':'Save to favourites')+'">'+(isFav?'★':'☆')+'</button></span></div>'
    +'<h3>'+esc(m.title)+'</h3><div class="mq">'+facts+'</div></div></summary><div class="mbody">'
    +(p.opts&&m.why?'<p class="why">'+esc(m.why)+'</p>':'')
    +(m.summary?'<p>'+esc(m.summary)+'</p>':'')+(m.change&&!m.cooked?'<p class="chg">Updated: '+esc(m.change)+'</p>':'')
@@ -2065,7 +2078,6 @@ function mealHTML(p,m,k){
    +'</div>'
    +'<div class="acts">'+(m.buy.length&&!m.cooked?'<button type="button" class="ghost" data-a="buy"'+(unlisted?'':' disabled')+'>'+(unlisted?'Add '+unlisted+' to list':'On the list')+'</button>':'')
    +(m.cooked?'':'<button type="button" class="ghost" data-a="tweak">Tweak</button>')
-   +'<button type="button" class="ghost" data-a="share">Share</button>'
    +'<button type="button" data-a="cook"'+(m.cooked?' disabled':' class="pri"')+'>'+(m.cooked?'Cooked ✓':'Cooked it')+'</button></div></div></details></article>';
 }
 function dayHead(p,day,ks){
@@ -2084,7 +2096,7 @@ function renderPlans(){
     const allBuy=p.meals.flatMap(m=>m.cooked?[]:m.buy).filter(b=>!shop().some(s=>!s.done&&norm(s.name)===norm(b.name)));
     const order=planOrder(p);
     const meta=[p.kit?'Kitchen: '+(p.kit.length?p.kit.map(KITN).join(', '):'none'):'',p.focus?'Focus: '+FOCUSN[p.focus]:''].filter(Boolean).join(' · ');
-    let h='<h2>'+esc(p.title)+'</h2>'+(meta?'<p class="cov" style="margin-top:-6px">'+esc(meta)+'</p>':'')+(p.opts&&p.meals.length>1?'<p class="cov optnote">'+p.meals.length+' options, best match first. Tap one to see it.</p>':'')+(p.multi&&allBuy.length?'<button type="button" class="ghost wide" data-a="allbuy" style="margin:4px 0">Add all '+allBuy.length+' missing to the list</button>':'')+(p.multi?'<button type="button" class="ghost wide" data-a="shareplan" style="margin:4px 0">Share the plan</button>':'');
+    let h=(p.multi?'<div class="hrow2"><h2>'+esc(p.title)+'</h2>'+shPill('data-a="shareplan"')+'</div>':'<h2>'+esc(p.title)+'</h2>')+(meta?'<p class="cov" style="margin-top:-6px">'+esc(meta)+'</p>':'')+(p.opts&&p.meals.length>1?'<p class="cov optnote">'+p.meals.length+' options, best match first. Tap one to see it.</p>':'')+(p.multi&&allBuy.length?'<button type="button" class="ghost wide" data-a="allbuy" style="margin:4px 0">Add all '+allBuy.length+' missing to the list</button>':'');
     let lastDay=null;
     for(const k of order){const m=p.meals[k];if(p.multi&&m.day!==lastDay){lastDay=m.day;h+=dayHead(p,m.day,order.filter(x=>p.meals[x].day===m.day))}h+=mealHTML(p,m,k)}
     const el=$('#pout'),fresh=el.dataset.pid!==p.id;
@@ -2150,12 +2162,12 @@ function renderFavs(){
   $('#favwrap').hidden=!fs.length;$('#pfavl').hidden=!fs.length;
   $('#favs').innerHTML=fs.map(f=>{
     const N=mealNut(f),A=favAvail(f);
-    return'<div class="fav" data-fid="'+esc(f.id)+'"><div class="mh"><span class="tag">'+esc(SLOTN[f.slot]||f.slot)+'</span><span>'+(f.time_min?fq(f.time_min)+' min · ':'')+'serves '+fq(f.servings)+'</span></div>'
+    return'<div class="fav" data-fid="'+esc(f.id)+'"><div class="mh"><span class="mhl"><span class="tag">'+esc(SLOTN[f.slot]||f.slot)+'</span><span>'+(f.time_min?fq(f.time_min)+' min · ':'')+'serves '+fq(f.servings)+'</span></span><span class="mhi">'+shIcon('data-fa="share"',f.title)+'</span></div>'
      +'<h3>'+esc(f.title)+'</h3>'
      +'<p class="cov" style="margin:2px 0">'+(N.ok?Math.round(N.per.kcal||0)+' kcal'+(N.per.protein!=null?' · '+r0(N.per.protein)+' g protein':'')+' per serving · ':'')
        +(A.miss.length?'You have '+A.have+' of '+A.total+' ingredients. Missing: '+esc(A.miss.slice(0,4).join(', '))+(A.miss.length>4?'…':''):'You have everything')
        +(f.cookedCount?' · cooked '+f.cookedCount+'×':'')+'</p>'
-     +'<div class="acts"><button type="button" class="ghost" data-fa="rm" style="flex:0 0 auto">Remove</button><button type="button" class="ghost" data-fa="share" style="flex:0 0 auto">Share</button><button type="button" class="pri" data-fa="again">Cook again</button></div></div>';
+     +'<div class="acts"><button type="button" class="ghost" data-fa="rm" style="flex:0 0 auto">Remove</button><button type="button" class="pri" data-fa="again">Cook again</button></div></div>';
   }).join('');
 }
 $('#favs').addEventListener('click',e=>{
@@ -2176,6 +2188,9 @@ $('#favs').addEventListener('click',e=>{
 const ppAllows=f=>{const pp=document.permissionsPolicy||document.featurePolicy;
   try{if(pp&&pp.allowsFeature&&(!pp.features||pp.features().includes(f)))return pp.allowsFeature(f)}catch(e){}return true};
 let shareOff=false;
+const SHICON='<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3M7 8l5-5 5 5"/><path d="M5 13v7h14v-7"/></svg>';
+const shPill=attr=>'<button type="button" class="shb" '+attr+'>'+SHICON+'Share</button>';
+const shIcon=(attr,title)=>'<button type="button" class="star shi" '+attr+' aria-label="Share '+esc(title)+'" title="Share">'+SHICON+'</button>';
 const canShareNow=()=>!shareOff&&typeof navigator.share==='function'&&ppAllows('web-share');
 const ingName=u=>u.id&&S.items[u.id]?S.items[u.id].name:u.name;
 function nutShare(m){

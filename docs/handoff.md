@@ -17,7 +17,7 @@ This file adds where things stand, what's open, and what tripped us up before.
   the artifact, so republish `tools/lookup.py` whenever it changes.
 - **Location** (city, usual shop) is the `settings/home` document, set on the Meals tab.
   It is never in code.
-- **Live version:** artifact version 26 (2 December 2026): branch `claude/stoic-edison-ekj62i`
+- **Live version:** artifact version 27 (2 December 2026): branch `claude/stoic-edison-ekj62i`
   (Sharing, see below) merged with `claude/pensive-clarke-9ky07q` (expiry days left and purchase
   age in the meal prompts), which was live as version 25. Neither is on `main` yet, so deploying
   `main` alone would remove both. See "Parallel sessions" below.
@@ -290,9 +290,14 @@ first live in artifact version 21, carried forward in 22.
 - **The owner's choices:** share with anyone, as a message (no app or Claude account needed);
   a recipe, a whole meal plan, the shopping list and a favourite; the phone's share sheet plus
   Copy, and it must also work on claude.ai in a desktop browser.
-- **Where:** Share on every meal card (`data-a="share"`), "Share the plan" under a several-days
-  plan's title (`shareplan`; an options plan has none, each option has its own Share), Share on
-  each favourite (`data-fa="share"`), and "Share the list" under the shopping list.
+- **Where (one design everywhere):** page headings get a small "Share" pill at the right end of
+  the title row (`.hrow2`, `.shb`): the List tab title (`#sshare`, hidden when nothing is shown)
+  and a several-days plan's title (`shareplan`; an options plan has none). Cards get the share
+  icon alone, beside the star at the top right (`.mhi`, `.shi`): every meal card
+  (`data-a="share"`) and favourite (`data-fa="share"`). The tag and time sit in `.mhl` and wrap
+  under each other on narrow cards so the icons stay put. Version 26 had full-width buttons at
+  the bottom instead; the owner found "Share the list" crowded and hard to find on the phone
+  (2 December 2026), hence the move.
 - **What goes out:** plain text built in the browser (`shareMealTxt`, `sharePlanTxt`,
   `shareListTxt`), nothing stored or logged. Recipes drop kitchen notes ("short", "to buy").
   Toggles: nutrition (says whether it is product data or Claude's estimate), recipes in a plan,
