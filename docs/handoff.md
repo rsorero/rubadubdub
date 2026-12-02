@@ -17,11 +17,10 @@ This file adds where things stand, what's open, and what tripped us up before.
   the artifact, so republish `tools/lookup.py` whenever it changes.
 - **Location** (city, usual shop) is the `settings/home` document, set on the Meals tab.
   It is never in code.
-- **Live version:** artifact version 24, published from branch `ccr-b953f308-np64mv` (Look up
-  now, camera and gallery tray, live camera, more lookup sources, non-food items), which
-  includes `main` up to #7. Once that branch is merged, the live app matches `main`. Until then,
-  deploying `main` alone would remove those features and leave the `mcp` capability unused (see
-  "Parallel sessions" below).
+- **Live version:** artifact version 26 (2 December 2026): branch `claude/stoic-edison-ekj62i`
+  (Sharing, see below) merged with `claude/pensive-clarke-9ky07q` (expiry days left and purchase
+  age in the meal prompts), which was live as version 25. Neither is on `main` yet, so deploying
+  `main` alone would remove both. See "Parallel sessions" below.
 
 ## What the app does
 
