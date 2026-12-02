@@ -273,6 +273,11 @@ details.opts .g3:first-of-type label.f{margin-top:4px}
 .rx .expf input[type=date]{min-height:40px;padding:6px 10px}
 .rx .expf .chk{min-height:36px}
 .note{font-size:13px;color:var(--mut);margin:4px 0 0}
+.shtog{display:flex;flex-wrap:wrap;gap:4px 18px;margin:0 0 8px}
+#shtx{font-size:16px;line-height:1.4;max-height:42vh;white-space:pre-wrap}
+.shacts>*{flex:1 1 calc(50% - 4px)}
+.shacts a.btn{border-radius:14px;text-decoration:none;color:inherit}
+@media (max-width:340px){.shacts>*{flex-basis:100%}}
 .note b{color:var(--ink)}
 .lnk{background:none;min-height:36px;padding:0;color:var(--leaf2);font-weight:700;border-radius:6px}
 .buyl{display:flex;flex-wrap:wrap;align-items:center;gap:2px 12px;margin:-2px 0 4px}
@@ -1812,6 +1817,7 @@ function renderList(){
   if(B.n&&B.c)q+=(q?' ':'')+'In the basket: ≈ '+eur(B.t)+'.';
   if(q)h+='<p class="listnote">'+esc(q)+'</p>';
   if(done)h+='<div class="acts"><button type="button" class="ghost" data-a="clear">Clear ticked</button><button type="button" class="pri" data-a="stock">Put '+done+' ticked in pantry</button></div>';
+  if(V.length)h+='<button type="button" class="ghost wide" data-a="share">Share the list</button>';
   $('#slist').innerHTML=h;
   const sg=items().filter(i=>i.food!==false&&isLow(i)&&!onList(i)).sort(byName);
   $('#sugg').innerHTML=sg.length?'<h2>Out or running low</h2><div class="sugg">'+sg.map(i=>'<button type="button" data-sid="'+esc(i.id)+'">+ '+esc(i.name)+'</button>').join('')+'</div>'+(sg.length>1?'<button type="button" class="ghost wide" data-sid="*">Add all '+sg.length+'</button>':''):'';
@@ -1822,6 +1828,7 @@ $('#sfilt').addEventListener('click',e=>{const b=e.target.closest('[data-st]');i
 const tickedS=()=>shop().filter(s=>s.done&&inView(s));
 $('#slist').addEventListener('click',e=>{
   const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a;
+  if(a==='share'){shareList();return}
   if(a==='clear'){for(const s of tickedS()){del('shopping',s.id);logEv('cleared',{itemId:s.itemId,name:s.name,listId:s.id,store:ownStore(s)||null})}return}
   // the entry's amount when it has one (converted to the item's unit), else one of it
   if(a==='stock'){let n=0;for(const s of tickedS()){const it=itOfS(s),st=ownStore(s)?{name:ownStore(s),date:today()}:null,sq=sQty(s);let nx,q;
@@ -2058,6 +2065,7 @@ function mealHTML(p,m,k){
    +'</div>'
    +'<div class="acts">'+(m.buy.length&&!m.cooked?'<button type="button" class="ghost" data-a="buy"'+(unlisted?'':' disabled')+'>'+(unlisted?'Add '+unlisted+' to list':'On the list')+'</button>':'')
    +(m.cooked?'':'<button type="button" class="ghost" data-a="tweak">Tweak</button>')
+   +'<button type="button" class="ghost" data-a="share">Share</button>'
    +'<button type="button" data-a="cook"'+(m.cooked?' disabled':' class="pri"')+'>'+(m.cooked?'Cooked ✓':'Cooked it')+'</button></div></div></details></article>';
 }
 function dayHead(p,day,ks){
@@ -2074,9 +2082,9 @@ function renderPlans(){
   const p=S.plans[curPlan];
   if(p){
     const allBuy=p.meals.flatMap(m=>m.cooked?[]:m.buy).filter(b=>!shop().some(s=>!s.done&&norm(s.name)===norm(b.name)));
-    const order=p.meals.map((m,k)=>k).sort((a,b)=>(p.meals[a].day-p.meals[b].day)||((SLOTI[p.meals[a].slot]||0)-(SLOTI[p.meals[b].slot]||0))||((p.meals[a].rank||0)-(p.meals[b].rank||0)));
+    const order=planOrder(p);
     const meta=[p.kit?'Kitchen: '+(p.kit.length?p.kit.map(KITN).join(', '):'none'):'',p.focus?'Focus: '+FOCUSN[p.focus]:''].filter(Boolean).join(' · ');
-    let h='<h2>'+esc(p.title)+'</h2>'+(meta?'<p class="cov" style="margin-top:-6px">'+esc(meta)+'</p>':'')+(p.opts&&p.meals.length>1?'<p class="cov optnote">'+p.meals.length+' options, best match first. Tap one to see it.</p>':'')+(p.multi&&allBuy.length?'<button type="button" class="ghost wide" data-a="allbuy" style="margin:4px 0">Add all '+allBuy.length+' missing to the list</button>':'');
+    let h='<h2>'+esc(p.title)+'</h2>'+(meta?'<p class="cov" style="margin-top:-6px">'+esc(meta)+'</p>':'')+(p.opts&&p.meals.length>1?'<p class="cov optnote">'+p.meals.length+' options, best match first. Tap one to see it.</p>':'')+(p.multi&&allBuy.length?'<button type="button" class="ghost wide" data-a="allbuy" style="margin:4px 0">Add all '+allBuy.length+' missing to the list</button>':'')+(p.multi?'<button type="button" class="ghost wide" data-a="shareplan" style="margin:4px 0">Share the plan</button>':'');
     let lastDay=null;
     for(const k of order){const m=p.meals[k];if(p.multi&&m.day!==lastDay){lastDay=m.day;h+=dayHead(p,m.day,order.filter(x=>p.meals[x].day===m.day))}h+=mealHTML(p,m,k)}
     const el=$('#pout'),fresh=el.dataset.pid!==p.id;
@@ -2095,10 +2103,12 @@ $('#phist').addEventListener('click',e=>{
 });
 $('#pout').addEventListener('click',e=>{
   const b=e.target.closest('[data-a]');if(!b)return;if(b.closest('summary'))e.preventDefault();const p=S.plans[curPlan];if(!p)return;const a=b.dataset.a;
+  if(a==='shareplan'){sharePlan(p);return}
   if(a==='allbuy'){let n=0;for(const m of p.meals)if(!m.cooked)for(const x of m.buy)if(addToList(x.name,{amount:x.amount,note:'for '+m.title}))n++;toast(n+' added to the shopping list');return}
   const k=+b.closest('article').dataset.k,m=p.meals[k];
   if(a==='buy'){let n=0;for(const x of m.buy)if(addToList(x.name,{amount:x.amount,note:'for '+m.title}))n++;toast(n+' added to the shopping list')}
   if(a==='tweak')openTweak(p.id,k);
+  if(a==='share')shareMeal(m);
   if(a==='fav'){
     if(m.favId&&S.favs[m.favId]){const prev=S.favs[m.favId];del('favs',m.favId);put('plans',{...p,meals:p.meals.map((x,i)=>i===k?{...x,favId:''}:x)});const h=logEv('unfav',{favId:prev.id,name:prev.title,planId:p.id,k});toast('Removed from favourites',[['Undo',()=>{put('favs',prev);unlog(h);const c=S.plans[p.id];if(c)put('plans',{...c,meals:c.meals.map((x,i)=>i===k?{...x,favId:prev.id}:x)})}]])}
     else{const f=favFromMeal(m);put('favs',f);put('plans',{...p,meals:p.meals.map((x,i)=>i===k?{...x,favId:f.id}:x)});logEv('fav',{favId:f.id,name:f.title,planId:p.id,k});toast('Saved to favourites')}
@@ -2145,17 +2155,119 @@ function renderFavs(){
      +'<p class="cov" style="margin:2px 0">'+(N.ok?Math.round(N.per.kcal||0)+' kcal'+(N.per.protein!=null?' · '+r0(N.per.protein)+' g protein':'')+' per serving · ':'')
        +(A.miss.length?'You have '+A.have+' of '+A.total+' ingredients. Missing: '+esc(A.miss.slice(0,4).join(', '))+(A.miss.length>4?'…':''):'You have everything')
        +(f.cookedCount?' · cooked '+f.cookedCount+'×':'')+'</p>'
-     +'<div class="acts"><button type="button" class="ghost" data-fa="rm" style="flex:0 0 auto">Remove</button><button type="button" class="pri" data-fa="again">Cook again</button></div></div>';
+     +'<div class="acts"><button type="button" class="ghost" data-fa="rm" style="flex:0 0 auto">Remove</button><button type="button" class="ghost" data-fa="share" style="flex:0 0 auto">Share</button><button type="button" class="pri" data-fa="again">Cook again</button></div></div>';
   }).join('');
 }
 $('#favs').addEventListener('click',e=>{
   const b=e.target.closest('[data-fa]');if(!b)return;const f=S.favs[b.closest('.fav').dataset.fid];if(!f)return;
+  if(b.dataset.fa==='share'){shareMeal(f);return}
   if(b.dataset.fa==='rm'){del('favs',f.id);const h=logEv('unfav',{favId:f.id,name:f.title});toast(f.title+' removed from favourites',[['Undo',()=>{put('favs',f);unlog(h)}]]);return}
   const m=mealFromFav(f),plan={id:uid('p'),title:f.title,multi:false,t:Date.now(),meals:[m],kit:pkit.slice(),focus:$('#pfocus').value,note:'',useM:'open'};
   put('plans',plan);curPlan=plan.id;logEv('planned',{planId:plan.id,name:plan.title,qty:1,favId:f.id});schedule();
   setTimeout(()=>$('#pout').scrollIntoView({behavior:'smooth',block:'start'}),60);
   toast(m.buy.length?'Ready to cook again. '+m.buy.length+' thing'+(m.buy.length>1?'s':'')+' to buy first.':'Ready to cook again. You have everything.');
 });
+
+/* ---------- sharing ----------
+   A recipe, a favourite, a meal plan or the shopping list goes out as plain text, for people who
+   don't use the app: the device's share sheet where the frame allows it, Copy text, WhatsApp
+   (wa.me works on phones and desktop) and email. Nothing is stored or logged. */
+// a frame can turn a feature off; only trust a "no" for a feature the browser knows about
+const ppAllows=f=>{const pp=document.permissionsPolicy||document.featurePolicy;
+  try{if(pp&&pp.allowsFeature&&(!pp.features||pp.features().includes(f)))return pp.allowsFeature(f)}catch(e){}return true};
+let shareOff=false;
+const canShareNow=()=>!shareOff&&typeof navigator.share==='function'&&ppAllows('web-share');
+const ingName=u=>u.id&&S.items[u.id]?S.items[u.id].name:u.name;
+function nutShare(m){
+  const N=mealNut(m);if(!N.ok)return[];
+  const p=N.per,parts=[Math.round(p.kcal||0)+' kcal',...[['protein','protein'],['carbs','carbs'],['fat','fat'],['fiber','fibre']].filter(([k])=>p[k]!=null).map(([k,l])=>r0(p[k])+' g '+l)];
+  const src=!N.est.length?'From product data':!N.prod.length?'Estimated by Claude':'Partly estimated by Claude';
+  return['','Nutrition per serving',parts.join(' · '),src+(N.none.length?', not counting '+N.none.join(', '):'')+'.'];
+}
+function shareMealTxt(m,o){
+  const L=[(o.tag?o.tag+': ':'')+m.title];
+  const meta=[m.servings?'Serves '+fq(m.servings):'',m.time_min?fq(m.time_min)+' min':''].filter(Boolean).join(' · ');
+  if(meta)L.push(meta);
+  if(m.summary)L.push(m.summary);
+  const ing=[...(m.uses||[]),...(m.buy||[])].map(u=>'- '+ingName(u)+(u.amount?': '+u.amount:''));
+  if(ing.length)L.push('','Ingredients',...ing);
+  if(m.steps&&m.steps.length)L.push('','Method',...m.steps.map((s,i)=>(i+1)+'. '+s));
+  if(m.equipment&&m.equipment.length)L.push('','Uses: '+m.equipment.map(KITN).join(', '));
+  if(o.nut)L.push(...nutShare(m));
+  return L.join('\n');
+}
+function planOrder(p){return p.meals.map((m,k)=>k).sort((a,b)=>(p.meals[a].day-p.meals[b].day)||((SLOTI[p.meals[a].slot]||0)-(SLOTI[p.meals[b].slot]||0))||((p.meals[a].rank||0)-(p.meals[b].rank||0)))}
+function sharePlanTxt(p,o){
+  const ks=planOrder(p),L=[p.title];let day=null;
+  for(const k of ks){const m=p.meals[k];if(m.day!==day){day=m.day;L.push('','Day '+day)}L.push((SLOTN[m.slot]||m.slot)+': '+m.title+(m.cooked?' (cooked)':''))}
+  const buy=new Map();
+  for(const k of ks){const m=p.meals[k];if(m.cooked)continue;for(const b of m.buy){const n=norm(b.name),x=buy.get(n);if(x){if(b.amount)x.a.push(b.amount)}else buy.set(n,{name:b.name,a:b.amount?[b.amount]:[]})}}
+  if(buy.size)L.push('','To buy',...[...buy.values()].map(x=>'- '+x.name+(x.a.length?': '+x.a.join(' + '):'')));
+  if(o.rec)for(const k of ks){const m=p.meals[k];L.push('','',shareMealTxt(m,{...o,tag:'Day '+m.day+', '+(SLOTN[m.slot]||m.slot).toLowerCase()}))}
+  return L.join('\n');
+}
+// the entries the List tab shows: shop filter and search applied
+function listInView(){const sq=norm($('#sq').value);return shop().filter(s=>inView(s)&&(!sq||norm(s.name).includes(sq))).sort((a,b)=>(a.t||0)-(b.t||0))}
+function shareListTxt(o){
+  const V=listInView(),open=V.filter(s=>!s.done),got=V.filter(s=>s.done);
+  const line=s=>{const e=o.price?estS(s):null;return'- '+[s.name,sAmt(s),s.note].filter(Boolean).join(' · ')+(e!=null?' (≈ '+eur(e)+')':'')};
+  const groups={};for(const s of open){const k=shopOf(s);(groups[k]=groups[k]||[]).push(s)}
+  const keys=Object.keys(groups).sort((a,b)=>(!a)-(!b)||a.localeCompare(b));
+  const L=['Shopping list'];
+  for(const k of keys){L.push('');if(keys.length>1||k)L.push(k?'At '+k:'Anywhere');L.push(...groups[k].map(line))}
+  if(!open.length)L.push('','Nothing left to buy.');
+  if(o.done&&got.length)L.push('','Already got',...got.map(line));
+  if(o.price){const T=sumS(open),k=T.n-T.c;if(T.c)L.push('','Estimated total ≈ '+eur(T.t)+(k?' ('+k+' item'+(k>1?'s':'')+' without a price)':'')+'. Based on the last price paid.')}
+  return L.join('\n');
+}
+// toggles: [key, label, on by default]
+function openShare(title,subject,build,toggles){
+  const o={};for(const [k,,on] of toggles)o[k]=!!on;
+  const live=canShareNow();
+  const sh=sheet('<h2>'+esc(title)+'</h2>'
+    +(toggles.length?'<div class="shtog">'+toggles.map(([k,l])=>'<label class="chk"><input type="checkbox" data-sh="'+esc(k)+'"'+(o[k]?' checked':'')+'> '+esc(l)+'</label>').join('')+'</div>':'')
+    +'<textarea id="shtx" readonly rows="9" aria-label="Message to share"></textarea>'
+    +'<p class="note" id="shst" role="status"></p>'
+    +'<div class="acts shacts">'
+      +(live?'<button type="button" class="pri" id="shgo">Share…</button>':'')
+      +'<button type="button" class="'+(live?'ghost':'pri')+'" id="shcp">Copy text</button>'
+      +'<a class="btn ghost" id="shwa" target="_blank" rel="noopener">WhatsApp</a>'
+      +'<a class="btn ghost" id="shem" target="_blank" rel="noopener">Email</a></div>'
+    +'<div class="acts"><button type="button" class="ghost" id="shx">Close</button></div>');
+  const ta=sh.querySelector('#shtx'),say=t=>{sh.querySelector('#shst').textContent=t};
+  let txt='',mailLong=false;
+  const upd=()=>{
+    txt=build(o).replace(/\n{3,}/g,'\n\n').trim();ta.value=txt;
+    sh.querySelector('#shwa').href='https://wa.me/?text='+encodeURIComponent(txt);
+    // the one link that isn't https: built here from the app's own text, never taken from stored data
+    const mail='mailto:?subject='+encodeURIComponent(subject)+'&body='+encodeURIComponent(txt);
+    mailLong=mail.length>1800;sh.querySelector('#shem').href=mailLong?'mailto:?subject='+encodeURIComponent(subject):mail;
+  };
+  upd();
+  sh.querySelectorAll('[data-sh]').forEach(c=>c.onchange=()=>{o[c.dataset.sh]=c.checked;upd();say('')});
+  ta.onfocus=()=>ta.select();
+  sh.querySelector('#shx').onclick=closeSheet;
+  const go=sh.querySelector('#shgo');
+  if(go)go.onclick=async()=>{
+    try{await navigator.share({text:txt});say('')}
+    catch(e){if(e&&e.name==='AbortError')return;shareOff=true;go.remove();const c=sh.querySelector('#shcp');c.className='pri';say('Sharing isn’t available here. Use Copy text.')}
+  };
+  sh.querySelector('#shcp').onclick=async()=>{say(await copyText(txt,ta)?'Copied. Paste it into any message.':'Press and hold the text (or Ctrl+C) to copy it.')};
+  sh.querySelector('#shem').onclick=async()=>{if(mailLong)say(await copyText(txt,ta)?'Text copied. Paste it into the email.':'Copy the text above and paste it into the email.')};
+}
+async function copyText(txt,ta){
+  if(navigator.clipboard&&navigator.clipboard.writeText&&ppAllows('clipboard-write')){try{await navigator.clipboard.writeText(txt);return true}catch(e){}}
+  try{ta.focus();ta.select();ta.setSelectionRange(0,ta.value.length);if(document.execCommand&&document.execCommand('copy'))return true}catch(e){}
+  try{ta.focus();ta.select()}catch(e){}
+  return false;
+}
+const mealToggles=m=>mealNut(m).ok?[['nut','Include nutrition',false]]:[];
+function shareMeal(m){openShare('Share recipe',m.title,o=>shareMealTxt(m,o),mealToggles(m))}
+function sharePlan(p){openShare('Share meal plan',p.title,o=>sharePlanTxt(p,o),[['rec','Include recipes',true],['nut','Include nutrition',false]])}
+function shareList(){
+  const got=listInView().some(s=>s.done);
+  openShare('Share shopping list','Shopping list',shareListTxt,[['price','Include estimated prices',false],...(got?[['done','Include ticked',false]]:[])]);
+}
 
 /* tweaking */
 let tw=null;

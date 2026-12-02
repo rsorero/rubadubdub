@@ -286,6 +286,29 @@ first live in artifact version 21, carried forward in 22.
   refused or missing it says so, offers the file picker, and `pm-nocam` skips it on that device
   for a week. Not yet confirmed inside the Claude phone app. Smoke checks "live camera".
 
+## Sharing (added 2 December 2026)
+
+- **The owner's choices:** share with anyone, as a message (no app or Claude account needed);
+  a recipe, a whole meal plan, the shopping list and a favourite; the phone's share sheet plus
+  Copy, and it must also work on claude.ai in a desktop browser.
+- **Where:** Share on every meal card (`data-a="share"`), "Share the plan" under a several-days
+  plan's title (`shareplan`; an options plan has none, each option has its own Share), Share on
+  each favourite (`data-fa="share"`), and "Share the list" under the shopping list.
+- **What goes out:** plain text built in the browser (`shareMealTxt`, `sharePlanTxt`,
+  `shareListTxt`), nothing stored or logged. Recipes drop kitchen notes ("short", "to buy").
+  Toggles: nutrition (says whether it is product data or Claude's estimate), recipes in a plan,
+  estimated prices and ticked entries on the list. The list follows the shop filter and search.
+- **The sheet** (`openShare()`): a preview, then Share… (Web Share, shown only when
+  `navigator.share` exists and the frame's permissions policy allows `web-share`; any error but
+  a cancel hides it), Copy text (clipboard API, else `execCommand('copy')`, else the text is
+  selected for a manual copy), WhatsApp (`https://wa.me/?text=`, phone and desktop) and Email
+  (`mailto:`, the one non-https link, built from our own text; over about 1800 characters it
+  copies the text and opens the email with only a subject).
+- **Not yet confirmed** in the real claude.ai frame: whether Share… shows (the frame may not allow
+  `web-share`), whether Copy reaches the clipboard, and whether the WhatsApp and Email links open
+  from the Claude phone app. Ask the owner which buttons appear on the phone and on desktop.
+- **Smoke checks:** "share". Screenshots `9-*`.
+
 ## Look up now (added 27 November 2026, artifact version 20)
 
 - Owner's question: why do lookups take hours? The page can't reach other websites (CSP), and
