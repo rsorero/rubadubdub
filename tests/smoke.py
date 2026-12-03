@@ -836,8 +836,9 @@ window.__snaps = {}; window.__canWrite = !sessionStorage.getItem('viewer');
 window.claude = { use: async (name) => {
   if (name === 'db') return {
     collection: c => ({ onSnapshot: (ok, bad) => { window.__snaps[c] = { ok, bad }; return () => {}; } }),
-    doc: k => ({ set: async () => {}, delete: async () => {} }) };
-  if (name === 'user') return { can: async () => window.__canWrite };
+    doc: k => ({ set: async v => { (window.__writes = window.__writes || {})[k] = v; }, delete: async () => {} }) };
+  if (name === 'user') return { can: async () => window.__canWrite, id: async () => 'u-me',
+    profiles: async ids => Object.fromEntries(ids.map(i => [i, { name: i === 'u-sam' ? 'Sam' : '' }])) };
   return null;
 }};
 window.__send = (fromCache) => { for (const c in window.__snaps) window.__snaps[c].ok({ docs: [], metadata: { fromCache } }); };
@@ -868,6 +869,21 @@ window.__send = (fromCache) => { for (const c in window.__snaps) window.__snaps[
         check(await dot() == "Shared live", "indicator recovers when the device is back online")
         await live.evaluate("window.__snaps.items.bad({ code: 'unavailable' })")
         check(await dot() == "Offline", "indicator says offline when the connection is lost")
+        print("last edited by")
+        await live.evaluate("""window.__snaps.items.ok({ metadata: { fromCache: false }, docs: [{ id: 'i-x',
+          data: () => ({ id: 'i-x', name: 'Test oats', qty: 1, unit: 'pack', loc: 'pantry', by: 'u-sam', at: Date.now() }) }] })""")
+        await live.wait_for_timeout(200)
+        await live.click('.row[data-id="i-x"] .nm')
+        await live.wait_for_timeout(300)
+        txt = await live.inner_text("#sheet")
+        check("Last edited by Sam today at" in txt, "item shows who last edited it")
+        await live.screenshot(path=str(OUT / "2c-edited-by.png"))
+        await live.click("#dclose")
+        await live.click('#plist .row[data-id="i-x"] [data-a=inc]')
+        await live.click("#sbsave")
+        await live.wait_for_timeout(600)
+        w = await live.evaluate("Object.entries(window.__writes || {}).filter(([k]) => k.startsWith('items/')).map(([, v]) => v)")
+        check(any(v.get("id") == "i-x" and v.get("by") == "u-me" and v.get("at") for v in w), "saving stamps the editor's id and time")
         await live.evaluate("sessionStorage.setItem('viewer', '1')")
         await live.reload()
         await live.wait_for_timeout(300)
