@@ -17,10 +17,11 @@ This file adds where things stand, what's open, and what tripped us up before.
   the artifact, so republish `tools/lookup.py` whenever it changes.
 - **Location** (city, usual shop) is the `settings/home` document, set on the Meals tab.
   It is never in code.
-- **Live version:** artifact version 27 (2 December 2026): branch `claude/stoic-edison-ekj62i`
-  (Sharing, see below) merged with `claude/pensive-clarke-9ky07q` (expiry days left and purchase
-  age in the meal prompts), which was live as version 25. Neither is on `main` yet, so deploying
-  `main` alone would remove both. See "Parallel sessions" below.
+- **Live version:** published 8 December 2026 from branch `claude/optimistic-clarke-7zkv1y`
+  (counting what's inside packs), which is `main` up to #11 plus that work. Before this deploy the
+  live page was exactly `main` at #11, so work on the unmerged branches `claude/stoic-edison-ekj62i`
+  (sharing), `claude/pensive-clarke-9ky07q` (expiry days in meal prompts) and
+  `claude/zealous-knuth-ps01dq` (who last edited) is not live, although some of it was once.
 
 ## What the app does
 
@@ -253,6 +254,41 @@ first live in artifact version 21, carried forward in 22.
 - **Smoke checks:** the "meal options" block (fixture `tests/fixtures/options.json`, chosen
   when the prompt contains "different options for one"). Screenshot `5a-options.png`. The
   multi-day header check expects 4: 3 meals plus 1 for the options plan.
+
+### 7. Meals: freshness in the plan prompts (done, deployed 1 December 2026, artifact version 25)
+
+- **Inventory order and fields.** `invLines()` (used by the plan, options and Tweak prompts)
+  sorts with `byFreshness()`: dated items soonest first (expired at the top), then undated ones,
+  longest in the kitchen first. Each line gives `expires DATE (in N days)` or
+  `EXPIRED N days ago (DATE, printed "...")` (`expTxt()`), and `bought N days ago` from
+  `it.bought || it.added` (`boughtOn()`). The header is `INVHEAD`.
+- **Rules** (in `RULES`, so Tweak follows them too): use what expires soonest and put it on a day
+  before its date; for undated items estimate shelf life from kind, storage and purchase date
+  (rough table in the prompt); never use expired meat, fish, eggs, dairy, ready meals, fresh food
+  or use-by items; a shelf-stable best-before item may be used, but the summary has to say so.
+  The old "most perishable first" rule is folded into these.
+- **Meal cards** flag an ingredient that is expired, or due today or tomorrow, on its chip
+  ("· expired" in red, "· use today", "· use in 1 day"), worked out when the card is drawn.
+- **Caveat:** `bought` is reset on every restock, so "bought N days ago" can understate the age
+  of older stock in the same item. The prompt warns Claude of this.
+- **Smoke checks:** the "meal plan" block makes the sea bream expired and the potatoes bought
+  12 days ago, then checks order, wording, rules and the chip. Screenshot `5c-plan-expired.png`.
+
+## Counting what's inside packs (deployed 8 December 2026)
+
+The owner asked to tell apart what's bought (a pack, with its price) from what's inside (pieces or
+grams, for recipes). Their choices: one pantry item can hold packs of **different sizes**, each with
+its own price and shop; the value counts packs (`left ÷ n × price`), so moving pieces around never
+changes what a pack is worth.
+
+- Fields `pack` and `packs` on items, described in `docs/data-model.md` ("Items counted in packs").
+  Items without them work as before, so the live data needs no change.
+- One set of helpers in the "packs" section of the script (`withQty`, `addPacks`, `addStock`,
+  `toPacks`, `fromPacks`, `valOf`, `perU`) is used by every place that changes stock.
+- Turned on per item in Edit item; the item page lists its packs; tapping one (pencil) edits it. The toggle is "Count contents".
+- Tried by the owner on a private preview copy (test data, no capabilities), then deployed. Not
+  yet: reading the pack count from product photos.
+- Smoke checks: the "packs" block. Screenshots `9a`–`9f`.
 
 ## Barcode then photo (fixed 27 November 2026, artifact version 19)
 
