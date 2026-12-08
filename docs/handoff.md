@@ -255,6 +255,25 @@ first live in artifact version 21, carried forward in 22.
   when the prompt contains "different options for one"). Screenshot `5a-options.png`. The
   multi-day header check expects 4: 3 meals plus 1 for the options plan.
 
+### 7. Meals: freshness in the plan prompts (done, deployed 1 December 2026, artifact version 25)
+
+- **Inventory order and fields.** `invLines()` (used by the plan, options and Tweak prompts)
+  sorts with `byFreshness()`: dated items soonest first (expired at the top), then undated ones,
+  longest in the kitchen first. Each line gives `expires DATE (in N days)` or
+  `EXPIRED N days ago (DATE, printed "...")` (`expTxt()`), and `bought N days ago` from
+  `it.bought || it.added` (`boughtOn()`). The header is `INVHEAD`.
+- **Rules** (in `RULES`, so Tweak follows them too): use what expires soonest and put it on a day
+  before its date; for undated items estimate shelf life from kind, storage and purchase date
+  (rough table in the prompt); never use expired meat, fish, eggs, dairy, ready meals, fresh food
+  or use-by items; a shelf-stable best-before item may be used, but the summary has to say so.
+  The old "most perishable first" rule is folded into these.
+- **Meal cards** flag an ingredient that is expired, or due today or tomorrow, on its chip
+  ("· expired" in red, "· use today", "· use in 1 day"), worked out when the card is drawn.
+- **Caveat:** `bought` is reset on every restock, so "bought N days ago" can understate the age
+  of older stock in the same item. The prompt warns Claude of this.
+- **Smoke checks:** the "meal plan" block makes the sea bream expired and the potatoes bought
+  12 days ago, then checks order, wording, rules and the chip. Screenshot `5c-plan-expired.png`.
+
 ## Counting what's inside packs (deployed 8 December 2026)
 
 The owner asked to tell apart what's bought (a pack, with its price) from what's inside (pieces or
