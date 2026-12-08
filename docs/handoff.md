@@ -321,6 +321,36 @@ changes what a pack is worth.
   refused or missing it says so, offers the file picker, and `pm-nocam` skips it on that device
   for a week. Not yet confirmed inside the Claude phone app. Smoke checks "live camera".
 
+## Sharing (added 2 December 2026)
+
+- **The owner's choices:** share with anyone, as a message (no app or Claude account needed);
+  a recipe, a whole meal plan, the shopping list and a favourite; the phone's share sheet plus
+  Copy, and it must also work on claude.ai in a desktop browser.
+- **Where (one design everywhere):** page headings get a small "Share" pill at the right end of
+  the title row (`.hrow2`, `.shb`): the List tab title (`#sshare`, hidden when nothing is shown)
+  and a several-days plan's title (`shareplan`; an options plan has none). Cards get the share
+  icon alone, beside the star at the top right (`.mhi`, `.shi`): every meal card
+  (`data-a="share"`) and favourite (`data-fa="share"`). The tag and time sit in `.mhl` and wrap
+  under each other on narrow cards so the icons stay put. Version 26 had full-width buttons at
+  the bottom instead; the owner found "Share the list" crowded and hard to find on the phone
+  (2 December 2026), hence the move.
+- **What goes out:** plain text built in the browser (`shareMealTxt`, `sharePlanTxt`,
+  `shareListTxt`), nothing stored or logged. Recipes drop kitchen notes ("short", "to buy").
+  Toggles: nutrition (says whether it is product data or Claude's estimate), recipes in a plan,
+  estimated prices and ticked entries on the list. The list follows the shop filter and search.
+- **The sheet** (`openShare()`): a preview, then Share… (Web Share, shown only when
+  `navigator.share` exists and the frame's permissions policy allows `web-share`; any error but
+  a cancel hides it), Copy text (clipboard API, else `execCommand('copy')`, else the text is
+  selected for a manual copy), WhatsApp (`https://wa.me/?text=`, phone and desktop) and Email
+  (`mailto:`, the one non-https link, built from our own text; over about 1800 characters it
+  copies the text and opens the email with only a subject).
+- **Confirmed on the phone** (2 December 2026, version 27): the owner says sharing works in the
+  Claude phone app. Which of the sheet's buttons they used wasn't recorded.
+  **Not yet confirmed on desktop** (claude.ai in a browser): whether Share… shows (the frame may not
+  allow `web-share`), whether Copy reaches the clipboard, and whether the WhatsApp and Email links
+  open. Ask the owner which ones work there.
+- **Smoke checks:** "share". Screenshots `9-*`.
+
 ## Look up now (added 27 November 2026, artifact version 20)
 
 - Owner's question: why do lookups take hours? The page can't reach other websites (CSP), and
