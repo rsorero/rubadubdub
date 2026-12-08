@@ -892,7 +892,7 @@ async def main():
         check(abs(await shelf() - (v0 - 3 + 2.0)) < 0.005, "value counts what's left of each pack")
 
         await page.click('.row[data-id="i-gyoza"] .nm')
-        await page.click("#dpk [data-pkfix]")
+        await page.click("#dpk .pk >> nth=0")
         await page.fill("#pkn", "14")
         await page.screenshot(path=str(OUT / "9e-pack-fix.png"))
         await page.click("[data-pkform] .pri")

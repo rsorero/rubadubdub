@@ -266,7 +266,7 @@ changes what a pack is worth.
   Items without them work as before, so the live data needs no change.
 - One set of helpers in the "packs" section of the script (`withQty`, `addPacks`, `addStock`,
   `toPacks`, `fromPacks`, `valOf`, `perU`) is used by every place that changes stock.
-- Turned on per item in Edit item; the item page lists its packs with Fix.
+- Turned on per item in Edit item; the item page lists its packs; tapping one (pencil) edits it. The toggle is "Count contents".
 - Shown to the owner on a private preview copy with test data and no capabilities, so receipt and
   photo reading can't be tried there. Not yet: reading the pack count from product photos.
 - Smoke checks: the "packs" block. Screenshots `9a`–`9f`.

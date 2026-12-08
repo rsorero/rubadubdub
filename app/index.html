@@ -130,8 +130,10 @@ ol{padding-left:22px;margin:4px 0}ol li{margin:4px 0}
 .seg button.on{background:var(--bg);box-shadow:var(--sh);font-weight:700}
 .g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 label.f{display:block;font-size:14px;color:var(--mut);margin:14px 0 4px}
-.pk{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:12px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}.pk:first-of-type{border-top:0}
-.pkr{display:flex;flex-direction:column;align-items:flex-end;white-space:nowrap}.pkr .mut{font-size:13px}
+.pk{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:12px;align-items:center;width:100%;padding:10px 0;border-top:1px solid var(--line);border-radius:0;background:none;text-align:left;font-weight:400}.pk:first-of-type{border-top:0}
+.pk>span{display:block}.pk .pkr{display:flex;flex-direction:column;align-items:flex-end;white-space:nowrap}.pkr .mut{font-size:13px}
+.pk .pen{display:grid;place-items:center;width:40px;height:40px;border-radius:999px;border:1.5px solid var(--line);color:var(--leaf2)}.pk .pen svg{width:18px;height:18px}
+.pk[aria-expanded=true] .pen{background:var(--leafT);border-color:var(--leafT)}
 .pkf{padding:4px 0 10px}.pkl{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--mut);margin-top:6px}.pkl input{width:76px;min-height:36px;padding:6px 10px}.pkbox{margin-top:6px}
 .chk{display:inline-flex;align-items:center;gap:10px;min-height:44px;cursor:pointer}
 .chk input{width:22px;height:22px;min-height:0;accent-color:var(--leaf2);flex:none}
@@ -1031,11 +1033,11 @@ function openEdit(it){
   const s=sheet('<h2>Edit item</h2>'
    +'<label class="f" for="en">Name</label><input id="en" value="'+esc(it.name)+'">'
    +'<div class="g3"><div><label class="f" for="eq">Amount</label><input id="eq" inputmode="decimal" value="'+fq(pendQ(it))+'"></div><div><label class="f" for="eu">Unit</label><select id="eu"'+(pk?' disabled':'')+'>'+unitOpts(it.unit)+'</select></div><div><label class="f" for="el">Low alert at</label><input id="el" inputmode="decimal" value="'+fq(it.low||0)+'"></div></div>'
-   +'<div class="pkbox"><label class="chk"><input type="checkbox" id="epk"'+(pk?' checked':'')+'> Count what’s inside each pack</label>'
+   +'<div class="pkbox"><label class="chk"><input type="checkbox" id="epk"'+(pk?' checked':'')+'> Count contents</label>'
    +'<div id="epkf"'+(pk?'':' hidden')+'><div class="g3"><div><label class="f" for="epn">A pack holds</label><input id="epn" inputmode="decimal" value="'+(pk?fq(it.pack.n):hint&&hint.n?hint.n:'')+'" placeholder="20"></div>'
    +'<div><label class="f" for="epu">Of</label><select id="epu"'+(pk?' disabled':'')+'>'+opts(PACKU.map(u=>[u,u]),pk?it.unit:hint&&!hint.n&&hint.g?(/\bml\b|\bl\b|cl\b/i.test(sz)?'ml':'g'):'pc')+'</select></div>'
    +'<div><label class="f" for="epg">Pack weight, g</label><input id="epg" inputmode="decimal" value="'+(pk&&+it.pack.g>0?fq(it.pack.g):!pk&&hint&&hint.g?hint.g:'')+'" placeholder="Optional"></div></div>'
-   +'<p class="note" id="epkn">'+(pk?'The amount is counted in '+esc(it.unit)+'. Prices stay per pack. A new size applies to packs you add from now on; fix a pack you have on the item’s page.':'The price stays per pack, and the pantry counts '+(sz?'what’s inside. Pack size online: '+esc(sz)+'.':'what’s inside, for recipes.'))+'</p></div></div>'
+   +'<p class="note" id="epkn">'+(pk?'Prices stay per pack. A new size is for packs added from now on.':'Prices stay per pack.'+(sz?' Online: '+esc(sz)+'.':''))+'</p></div></div>'
    +'<label class="f" for="eo">Where it’s kept</label><select id="eo">'+locOpts(locOf(it))+'</select>'
    +'<label class="f">Usually bought at</label>'+shopPick((mainStore(it)||{}).name||'',{id:'esh',none:'Not recorded',label:'Usually bought at'})
    +'<label class="f">Expiry date</label><div id="ex">'+expInput(it.expirationDate)+'</div>'
@@ -1127,10 +1129,12 @@ function packsHTML(it){
   let h='<div class="sec" id="dpk"><div class="lbl">Packs</div>';
   if(!ps.length)h+='<p class="mut" style="margin:4px 0">None left. A pack holds '+esc(fq(it.pack.n)+' '+u)+'.</p>';
   h+=ps.map((p,i)=>{const k=+p.k>0?+p.k:1,v=p.left/p.n*(+p.price||0);
-    return'<div class="pk" data-pk="'+esc(p.id)+'"><div><b>'+(k!==1?esc(fq(k))+' packs of ':'Pack of ')+esc(fq(p.n)+' '+u)+'</b> · '+eur(p.price)+(k!==1?' each':'')
-      +'<br><span class="mut">'+esc([p.store,p.bought?fdate(p.bought):''].filter(Boolean).join(' · '))+(i===0&&ps.length>1?' · used first':'')+'</span></div>'
-      +'<div class="pkr"><b>'+esc(fq(p.left))+' left</b><span class="mut">'+eur(v)+'</span></div>'
-      +'<button type="button" class="lnk" data-pkfix="'+esc(p.id)+'">Fix</button></div>'
+    const what=(k!==1?fq(k)+' packs of ':'Pack of ')+fq(p.n)+' '+u;
+    // the whole row opens the pack's editor; the pencil shows that it can
+    return'<button type="button" class="pk" data-pk="'+esc(p.id)+'" data-pkfix="'+esc(p.id)+'" aria-expanded="'+(pkFix===p.id)+'" aria-label="Edit '+esc(what)+', '+esc(fq(p.left))+' left"><span><b>'+esc(what)+'</b> · '+eur(p.price)+(k!==1?' each':'')
+      +'<br><span class="mut">'+esc([p.store,p.bought?fdate(p.bought):''].filter(Boolean).join(' · '))+(i===0&&ps.length>1?' · used first':'')+'</span></span>'
+      +'<span class="pkr"><b>'+esc(fq(p.left))+' left</b><span class="mut">'+eur(v)+'</span></span>'
+      +'<span class="pen" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></span></button>'
       +(pkFix===p.id?'<form class="pkf" data-pkform="'+esc(p.id)+'"><div class="g3"><div><label class="f" for="pkn">Holds, '+esc(u)+'</label><input id="pkn" inputmode="decimal" value="'+esc(fq(p.n*k))+'"></div>'
         +'<div><label class="f" for="pkl">Left, '+esc(u)+'</label><input id="pkl" inputmode="decimal" value="'+esc(fq(p.left))+'"></div>'
         +'<div><label class="f" for="pkp">Paid, €</label><input id="pkp" inputmode="decimal" value="'+esc((r3((+p.price||0)*k)).toFixed(2))+'"></div></div>'
