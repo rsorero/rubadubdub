@@ -580,13 +580,14 @@ const use=n=>window.claude&&window.claude.use?Promise.resolve(window.claude.use(
 const pref=(k,v)=>{try{if(v===undefined)return JSON.parse(localStorage.getItem('pm-'+k));localStorage.setItem('pm-'+k,JSON.stringify(v))}catch(e){return null}};
 
 let S={items:{},shopping:{},receipts:{},plans:{},info:{},lookups:{},settings:{},favs:{},history:{}};
-let DB=null,SAMPLE=null,MCP=null,RO=false,online=false,cur='pantry',pending=null,curPlan=null,busyAI=false,openId=null,sheetMode='';
+let DB=null,SAMPLE=null,MCP=null,U=null,ME=null,RO=false,online=false,cur='pantry',pending=null,curPlan=null,busyAI=false,openId=null,sheetMode='';
 const loaded=new Set(),stale=new Set();let lost=false;
 
 /* ---------- storage ---------- */
 const dirty=new Set(),inflight=new Set();let wt=0,working=false;
 const isBusy=k=>dirty.has(k)||inflight.has(k);
-function put(col,obj){S[col]={...S[col],[obj.id]:obj};save(col,obj.id)}
+// items record who last changed them (an opaque user id, never a name) and when
+function put(col,obj){if(col==='items'&&ME)obj={...obj,by:ME,at:Date.now()};S[col]={...S[col],[obj.id]:obj};save(col,obj.id)}
 function del(col,id){const n={...S[col]};delete n[id];S[col]=n;save(col,id)}
 function save(col,id){
   schedule();
@@ -696,7 +697,7 @@ const HKEEP=365*864e5,HMAX=3000;
 const HG={amount:'pantry',used:'pantry',edit:'pantry',delete:'pantry',receipt:'add',photo:'add',barcode:'add',hand:'add',added:'add',bought:'add',
   listed:'list',ticked:'list',removed:'list',cleared:'list',stocked:'list',planned:'meals',cooked:'meals',fav:'meals',unfav:'meals'};
 function logEv(kind,o={}){
-  const e={id:uid('h'),t:Date.now(),kind};
+  const e={id:uid('h'),t:Date.now(),kind};if(ME)e.by=ME;
   for(const [k,v] of Object.entries(o))if(v!=null&&v!==''&&v!==false)e[k]=typeof v==='string'?v.slice(0,k==='note'?160:80):v;
   put('history',e);
   if(!(S.settings.history||{}).started&&(!online||loaded.has('settings')))put('settings',{id:'history',started:e.t});
@@ -1181,6 +1182,11 @@ function fixPack(it,id,f){
   toast('Pack saved',[['Undo',()=>{put('items',it);unlog(h)}]]);
 }
 function openItem(id){openId=id;pkFix=null;drawItem(true)}
+async function editorName(id,el){
+  if(!el)return;let n='';
+  try{if(id===ME&&U)n='you';else if(U&&U.profiles){const ps=await U.profiles([id]);n=(ps&&ps[id]&&ps[id].name)||''}}catch(e){}
+  el.textContent=n||'someone';
+}
 function drawItem(first){
   const it=S.items[openId];if(!it){closeSheet();return}
   const inf=S.info[it.id],lk=S.lookups[it.id],st=storesOf(it);
@@ -1191,6 +1197,7 @@ function drawItem(first){
   h+='<div class="buyl" id="dbuy"><span>'+(bd&&fdate(bd)?'Bought '+esc(fdate(bd))+(refs.length?'':' <span class="mut">(date added)</span>'):'<span class="mut">Purchase date not recorded</span>')+'</span>'
    +(refs.length?'<button type="button" class="lnk" data-rv="'+esc(refs[0].r.id)+'" data-k="'+refs[0].k+'">View receipt</button>':'')+'</div>'
    +(refs.length>1?'<p class="note" style="margin-top:0">Also on '+refs.slice(1,5).map(x=>'<button type="button" class="lnk" data-rv="'+esc(x.r.id)+'" data-k="'+x.k+'">'+esc(fdate(x.r.date)||x.r.store||'receipt')+'</button>').join(', ')+(refs.length>5?' and '+(refs.length-5)+' more':'')+'</p>':'');
+  if(it.by&&it.at)h+='<p class="mut" id="dby" style="margin:-2px 0 10px;font-size:13px">Last edited by <span id="dbyn">…</span> '+esc(fwhen(it.at))+'</p>';
   h+=expHTML(it);
   h+='<div class="sec"><div class="lbl">Bought at</div>'+(st.length?st.map(x=>'<p style="margin:4px 0"><b>'+esc(x.name)+'</b>'+(x.addr?' · '+esc(x.addr):'')+'<br><span class="mut">'+[x.date?fdate(x.date):'',x.price?eur(x.price)+' per '+esc(perU(it)):''].filter(Boolean).join(' · ')+'</span></p>').join(''):'<p class="mut">Not recorded yet. Receipts fill this in, or you can set it with Edit.</p>')+'</div>';
   h+=packsHTML(it);
@@ -1208,6 +1215,7 @@ function drawItem(first){
   for(const k of open){const d=s.querySelector('details[data-key="'+CSS.escape(k)+'"]');if(d)d.open=true}
   s.firstElementChild.scrollTop=top;
   s.querySelector('#dclose').onclick=closeSheet;
+  editorName(it.by,s.querySelector('#dbyn'));
   s.querySelector('#dedit').onclick=()=>openEdit(S.items[openId]);
   s.firstElementChild.onclick=e=>{
     const rv=e.target.closest('[data-rv]');if(rv){openReceipt(rv.dataset.rv,+rv.dataset.k,openId);return}
@@ -2739,7 +2747,8 @@ route();
   DB=await use('db');
   if(DB){
     online=true;
-    const u=await use('user');
+    const u=U=await use('user');
+    try{if(u&&u.id)ME=(await u.id())||null}catch(e){}
     try{if(u&&u.can){const w=await u.can('data.write');if(w===false){RO=true;banner('You can view this pantry. Ask the owner to make you an Editor to change it.')}}}catch(e){}
     for(const c of Object.keys(S))listen(c,timer);
   }else{
