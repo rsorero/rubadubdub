@@ -26,7 +26,32 @@ the body. Default access rules apply: everyone admitted reads, Contributors and 
 | expirationAlt | string[]? | other possible readings of an ambiguous printed date (dd/mm vs mm/dd, two-digit years) |
 | provisional | {qty, unit, date, how, made}? | stock added without a receipt: by hand (`how: "hand"`), by barcode (`"barcode"`), from the shopping list (`"list"`) or from product photos (`"photo"`). `qty` is the total added that way, in the item's unit; `made` is true when that add created the item. A later receipt line for the item can replace it (see below), which removes the field |
 
-All of these are optional, so older items load unchanged; no migration is needed. A date
+| pack | {n, g?}? | set when the item counts what's inside its packs: one pack holds `n` of the item's `unit` (`pc`, `g` or `ml`), and weighs `g` grams when known. It is the size of the latest pack, used for the next one added |
+| packs | {id, n, g?, k, price, left, bought, store?}[]? | the purchases still in stock, oldest first: `k` packs of `n` each, bought for `price` per pack, with `left` in the item's unit. Packs that run out are removed |
+
+All of these are optional, so older items load unchanged; no migration is needed.
+
+### Items counted in packs
+Turned on in Edit item ("Count what's inside each pack"), with the size suggested from the product
+details (`info.size`, e.g. `20 x 30 g`). The stock and price so far become one pack; turning it off
+goes back to whole packs at the last price.
+
+- `qty` is the sum of `packs[].left`, in the item's `unit`, so meals, low alerts and the list read it
+  as before. `low` is in the same unit.
+- `price` and `stores[].price` are **per pack** (the last pack's price), not per piece.
+- **Value** counts packs: each pack is worth `left ÷ n × price`. The pantry value is the sum.
+- **Using** (−, Empty, Cooked it, Edit) takes from the oldest pack first. Adding pieces with + goes
+  into the newest pack; a pack found to hold more than its size grows with it.
+- **Adding** (receipt and photo lines, by hand, barcode "Add a pack", "Put ticked in pantry") adds a
+  new pack at that line's price per pack and shop. A count of `pc` on a receipt or photo line for such
+  an item is read as packs; the review shows "Each pack holds" filled in from the last pack. A pack of
+  another size keeps the same weight per piece. An amount in the item's own unit becomes that share of
+  a pack.
+- **Fixing a pack** on the item page changes its size, what's left and what was paid. A new size moves
+  what's left by the same amount unless that was changed too; the weight scales with it.
+- The shopping list estimate prices packs at the last pack price (or that shop's), and an amount in
+  pieces as that share of a pack.
+- Meal planning sees `26 pc (packs of 20 pc, about 30 g each)`. A date
 read from a photo never replaces one the user typed, except when the user scans that item
 on purpose ("Scan for expiry") or changes the date in the review.
 
