@@ -17,11 +17,11 @@ This file adds where things stand, what's open, and what tripped us up before.
   the artifact, so republish `tools/lookup.py` whenever it changes.
 - **Location** (city, usual shop) is the `settings/home` document, set on the Meals tab.
   It is never in code.
-- **Live version:** artifact version 24, published from branch `ccr-b953f308-np64mv` (Look up
-  now, camera and gallery tray, live camera, more lookup sources, non-food items), which
-  includes `main` up to #7. Once that branch is merged, the live app matches `main`. Until then,
-  deploying `main` alone would remove those features and leave the `mcp` capability unused (see
-  "Parallel sessions" below).
+- **Live version:** published 8 December 2026 from branch `claude/optimistic-clarke-7zkv1y`
+  (counting what's inside packs), which is `main` up to #11 plus that work. Before this deploy the
+  live page was exactly `main` at #11, so work on the unmerged branches `claude/stoic-edison-ekj62i`
+  (sharing), `claude/pensive-clarke-9ky07q` (expiry days in meal prompts) and
+  `claude/zealous-knuth-ps01dq` (who last edited) is not live, although some of it was once.
 
 ## What the app does
 
@@ -255,7 +255,7 @@ first live in artifact version 21, carried forward in 22.
   when the prompt contains "different options for one"). Screenshot `5a-options.png`. The
   multi-day header check expects 4: 3 meals plus 1 for the options plan.
 
-## Counting what's inside packs (8 December 2026, on branch `claude/optimistic-clarke-7zkv1y`, not live yet)
+## Counting what's inside packs (deployed 8 December 2026)
 
 The owner asked to tell apart what's bought (a pack, with its price) from what's inside (pieces or
 grams, for recipes). Their choices: one pantry item can hold packs of **different sizes**, each with
@@ -267,8 +267,8 @@ changes what a pack is worth.
 - One set of helpers in the "packs" section of the script (`withQty`, `addPacks`, `addStock`,
   `toPacks`, `fromPacks`, `valOf`, `perU`) is used by every place that changes stock.
 - Turned on per item in Edit item; the item page lists its packs; tapping one (pencil) edits it. The toggle is "Count contents".
-- Shown to the owner on a private preview copy with test data and no capabilities, so receipt and
-  photo reading can't be tried there. Not yet: reading the pack count from product photos.
+- Tried by the owner on a private preview copy (test data, no capabilities), then deployed. Not
+  yet: reading the pack count from product photos.
 - Smoke checks: the "packs" block. Screenshots `9a`–`9f`.
 
 ## Barcode then photo (fixed 27 November 2026, artifact version 19)
