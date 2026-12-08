@@ -255,6 +255,22 @@ first live in artifact version 21, carried forward in 22.
   when the prompt contains "different options for one"). Screenshot `5a-options.png`. The
   multi-day header check expects 4: 3 meals plus 1 for the options plan.
 
+## Counting what's inside packs (8 December 2026, on branch `claude/optimistic-clarke-7zkv1y`, not live yet)
+
+The owner asked to tell apart what's bought (a pack, with its price) from what's inside (pieces or
+grams, for recipes). Their choices: one pantry item can hold packs of **different sizes**, each with
+its own price and shop; the value counts packs (`left ÷ n × price`), so moving pieces around never
+changes what a pack is worth.
+
+- Fields `pack` and `packs` on items, described in `docs/data-model.md` ("Items counted in packs").
+  Items without them work as before, so the live data needs no change.
+- One set of helpers in the "packs" section of the script (`withQty`, `addPacks`, `addStock`,
+  `toPacks`, `fromPacks`, `valOf`, `perU`) is used by every place that changes stock.
+- Turned on per item in Edit item; the item page lists its packs with Fix.
+- Shown to the owner on a private preview copy with test data and no capabilities, so receipt and
+  photo reading can't be tried there. Not yet: reading the pack count from product photos.
+- Smoke checks: the "packs" block. Screenshots `9a`–`9f`.
+
 ## Barcode then photo (fixed 27 November 2026, artifact version 19)
 
 - A product photo of something added the same day (for example scanned by barcode a minute earlier)
