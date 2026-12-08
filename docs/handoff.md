@@ -17,11 +17,11 @@ This file adds where things stand, what's open, and what tripped us up before.
   the artifact, so republish `tools/lookup.py` whenever it changes.
 - **Location** (city, usual shop) is the `settings/home` document, set on the Meals tab.
   It is never in code.
-- **Live version:** artifact version 24, published from branch `ccr-b953f308-np64mv` (Look up
-  now, camera and gallery tray, live camera, more lookup sources, non-food items), which
-  includes `main` up to #7. Once that branch is merged, the live app matches `main`. Until then,
-  deploying `main` alone would remove those features and leave the `mcp` capability unused (see
-  "Parallel sessions" below).
+- **Live version:** published 8 December 2026 from branch `claude/optimistic-clarke-7zkv1y`
+  (counting what's inside packs), which is `main` up to #11 plus that work. Before this deploy the
+  live page was exactly `main` at #11, so work on the unmerged branches `claude/stoic-edison-ekj62i`
+  (sharing), `claude/pensive-clarke-9ky07q` (expiry days in meal prompts) and
+  `claude/zealous-knuth-ps01dq` (who last edited) is not live, although some of it was once.
 
 ## What the app does
 
@@ -255,6 +255,41 @@ first live in artifact version 21, carried forward in 22.
   when the prompt contains "different options for one"). Screenshot `5a-options.png`. The
   multi-day header check expects 4: 3 meals plus 1 for the options plan.
 
+### 7. Meals: freshness in the plan prompts (done, deployed 1 December 2026, artifact version 25)
+
+- **Inventory order and fields.** `invLines()` (used by the plan, options and Tweak prompts)
+  sorts with `byFreshness()`: dated items soonest first (expired at the top), then undated ones,
+  longest in the kitchen first. Each line gives `expires DATE (in N days)` or
+  `EXPIRED N days ago (DATE, printed "...")` (`expTxt()`), and `bought N days ago` from
+  `it.bought || it.added` (`boughtOn()`). The header is `INVHEAD`.
+- **Rules** (in `RULES`, so Tweak follows them too): use what expires soonest and put it on a day
+  before its date; for undated items estimate shelf life from kind, storage and purchase date
+  (rough table in the prompt); never use expired meat, fish, eggs, dairy, ready meals, fresh food
+  or use-by items; a shelf-stable best-before item may be used, but the summary has to say so.
+  The old "most perishable first" rule is folded into these.
+- **Meal cards** flag an ingredient that is expired, or due today or tomorrow, on its chip
+  ("· expired" in red, "· use today", "· use in 1 day"), worked out when the card is drawn.
+- **Caveat:** `bought` is reset on every restock, so "bought N days ago" can understate the age
+  of older stock in the same item. The prompt warns Claude of this.
+- **Smoke checks:** the "meal plan" block makes the sea bream expired and the potatoes bought
+  12 days ago, then checks order, wording, rules and the chip. Screenshot `5c-plan-expired.png`.
+
+## Counting what's inside packs (deployed 8 December 2026)
+
+The owner asked to tell apart what's bought (a pack, with its price) from what's inside (pieces or
+grams, for recipes). Their choices: one pantry item can hold packs of **different sizes**, each with
+its own price and shop; the value counts packs (`left ÷ n × price`), so moving pieces around never
+changes what a pack is worth.
+
+- Fields `pack` and `packs` on items, described in `docs/data-model.md` ("Items counted in packs").
+  Items without them work as before, so the live data needs no change.
+- One set of helpers in the "packs" section of the script (`withQty`, `addPacks`, `addStock`,
+  `toPacks`, `fromPacks`, `valOf`, `perU`) is used by every place that changes stock.
+- Turned on per item in Edit item; the item page lists its packs; tapping one (pencil) edits it. The toggle is "Count contents".
+- Tried by the owner on a private preview copy (test data, no capabilities), then deployed. Not
+  yet: reading the pack count from product photos.
+- Smoke checks: the "packs" block. Screenshots `9a`–`9f`.
+
 ## Barcode then photo (fixed 27 November 2026, artifact version 19)
 
 - A product photo of something added the same day (for example scanned by barcode a minute earlier)
@@ -285,6 +320,36 @@ first live in artifact version 21, carried forward in 22.
   photo mode has Take photo and hands the picture to the input as if chosen. If the camera is
   refused or missing it says so, offers the file picker, and `pm-nocam` skips it on that device
   for a week. Not yet confirmed inside the Claude phone app. Smoke checks "live camera".
+
+## Sharing (added 2 December 2026)
+
+- **The owner's choices:** share with anyone, as a message (no app or Claude account needed);
+  a recipe, a whole meal plan, the shopping list and a favourite; the phone's share sheet plus
+  Copy, and it must also work on claude.ai in a desktop browser.
+- **Where (one design everywhere):** page headings get a small "Share" pill at the right end of
+  the title row (`.hrow2`, `.shb`): the List tab title (`#sshare`, hidden when nothing is shown)
+  and a several-days plan's title (`shareplan`; an options plan has none). Cards get the share
+  icon alone, beside the star at the top right (`.mhi`, `.shi`): every meal card
+  (`data-a="share"`) and favourite (`data-fa="share"`). The tag and time sit in `.mhl` and wrap
+  under each other on narrow cards so the icons stay put. Version 26 had full-width buttons at
+  the bottom instead; the owner found "Share the list" crowded and hard to find on the phone
+  (2 December 2026), hence the move.
+- **What goes out:** plain text built in the browser (`shareMealTxt`, `sharePlanTxt`,
+  `shareListTxt`), nothing stored or logged. Recipes drop kitchen notes ("short", "to buy").
+  Toggles: nutrition (says whether it is product data or Claude's estimate), recipes in a plan,
+  estimated prices and ticked entries on the list. The list follows the shop filter and search.
+- **The sheet** (`openShare()`): a preview, then Share… (Web Share, shown only when
+  `navigator.share` exists and the frame's permissions policy allows `web-share`; any error but
+  a cancel hides it), Copy text (clipboard API, else `execCommand('copy')`, else the text is
+  selected for a manual copy), WhatsApp (`https://wa.me/?text=`, phone and desktop) and Email
+  (`mailto:`, the one non-https link, built from our own text; over about 1800 characters it
+  copies the text and opens the email with only a subject).
+- **Confirmed on the phone** (2 December 2026, version 27): the owner says sharing works in the
+  Claude phone app. Which of the sheet's buttons they used wasn't recorded.
+  **Not yet confirmed on desktop** (claude.ai in a browser): whether Share… shows (the frame may not
+  allow `web-share`), whether Copy reaches the clipboard, and whether the WhatsApp and Email links
+  open. Ask the owner which ones work there.
+- **Smoke checks:** "share". Screenshots `9-*`.
 
 ## Look up now (added 27 November 2026, artifact version 20)
 

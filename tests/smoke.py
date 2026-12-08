@@ -12,7 +12,7 @@ The page is served from a local HTTP server so those URLs resolve.
 
 Barcode decoding loads ZXing from cdn.jsdelivr.net; without network that step is skipped.
 """
-import asyncio, datetime, functools, http.server, json, pathlib, sys, threading
+import asyncio, datetime, functools, http.server, json, pathlib, re, sys, threading
 from playwright.async_api import async_playwright
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -56,7 +56,16 @@ window.claude = { use: async (name) => {
               : prompt.includes('Read this supermarket receipt') ? 'receipt'
               : prompt.includes('grocery products I bought') ? 'products'
               : prompt.includes('different options for one') ? 'options' : 'plan';
-    return { text: JSON.stringify(window.__R[key]) };
+    const text = JSON.stringify(window.__R[key]);
+    // Stream it like the real thing: many chunks, each with the text so far. Record which spinner is
+    // on the page after each one, so tests can check it is kept rather than rebuilt.
+    window.__spins = [];
+    if (opts && opts.onText) for (let i = 1; i <= 12; i++) {
+      opts.onText({ text: text.slice(0, Math.ceil(text.length * i / 12)) });
+      window.__spins.push(document.querySelector('.spin'));
+      await new Promise(r => setTimeout(r, 5));
+    }
+    return { text };
   };
   f.limits = async () => ({ images: true });
   return f;
@@ -604,6 +613,8 @@ async def main():
         await page.click("#pslot [data-s=lunch]")
         await page.click("#pgo")
         await page.wait_for_timeout(900)
+        spins = await page.evaluate("(() => { const s = window.__spins || []; const late = s.filter(Boolean); return {n: s.length, shown: late.length, same: late.every(x => x === late[0])}; })()")
+        check(spins["shown"] >= 3 and spins["same"], f"spinner is kept while recipes stream in, not rebuilt ({spins!r})")
         prompt = await page.evaluate("window.__prompts[window.__prompts.length-1]")
         check("3 different options for one lunch" in prompt and '"rank"' in prompt, "one meal asks for three ranked options")
         check(await page.locator("#pout article").count() == 3, "three options shown")
@@ -628,6 +639,10 @@ async def main():
         await page.wait_for_timeout(200)
 
         print("meal plan")
+        await page.evaluate("""() => { const s = JSON.parse(localStorage.getItem('pm-local')), d = n => { const t = new Date(); t.setDate(t.getDate() + n); return t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0'); };
+          s.items['i-sea-bream'] = {...s.items['i-sea-bream'], qty: 2, expirationDate: d(-2), expirationSource: 'manual', expirationRaw: 'USE BY ' + d(-2)};
+          s.items['i-potatoes'] = {...s.items['i-potatoes'], bought: d(-12), expirationDate: null};
+          localStorage.setItem('pm-local', JSON.stringify(s)); }""")
         await load("#meals")
         await page.click("#pmode [data-m=multi]")
         await page.click("#pgo")
@@ -651,7 +666,18 @@ async def main():
         await page.screenshot(path=str(OUT / "5-plan.png"))
         prompt = await page.evaluate("window.__prompts[window.__prompts.length-1]")
         check("what is in my kitchen. Today" in prompt, "plan prompt has no built-in location")
-        check("| expires 2027-01" in prompt and "expire soonest first" in prompt, "plan prompt passes expiry dates")
+        check("| expires 2027-01" in prompt and "expires soonest first" in prompt, "plan prompt passes expiry dates")
+        check(re.search(r"\| expires 20\d\d-\d\d(-\d\d)? \((today|tomorrow|in \d+ days)\)", prompt) is not None, "plan prompt gives days left")
+        inv = prompt.split("MY KITCHEN (")[1].split("Always available")[0].strip().split("\n")[1:]
+        check(inv and inv[0].startswith("i-sea-bream |") and "EXPIRED 2 days ago" in inv[0] and 'printed "USE BY' in inv[0], "expired item is listed first, marked expired with its printed label")
+        dated = [l for l in inv if "| expires " in l or "EXPIRED" in l]
+        check(inv[:len(dated)] == dated, "dated items come before undated ones")
+        pot = next((l for l in inv if l.startswith("i-potatoes |")), "")
+        check("| bought 12 days ago" in pot, f"plan prompt says how long ago an item was bought ({pot!r})")
+        check("Items marked EXPIRED" in prompt and "Items without a date: judge how long they keep" in prompt, "plan prompt has the expired and undated rules")
+        bream = page.locator("#pout article >> nth=0 >> .chip", has_text="Sea bream")
+        check(await bream.count() == 1 and "expired" in await bream.inner_text() and "need" in (await bream.get_attribute("class")), "expired ingredient is flagged on the meal card")
+        await page.locator("#pout article >> nth=0").screenshot(path=str(OUT / "5c-plan-expired.png"))
 
         print("location setting")
         check(not await page.is_visible("#pwhere"), "meal options start folded")
@@ -696,6 +722,107 @@ async def main():
         s = await state()
         check(len(s["plans"]) == n_plans + 1, "cook again creates a new plan")
         await page.screenshot(path=str(OUT / "6-favourites.png"))
+
+        print("share")
+        # record what would be shared or copied; the real share sheet and clipboard aren't in the test browser
+        await page.evaluate("""() => {
+          window.__shared = []; window.__copied = [];
+          navigator.share = async d => { window.__shared.push(d.text) };
+          Object.defineProperty(navigator, 'clipboard', {configurable: true, value: {writeText: async t => { window.__copied.push(t) }}});
+        }""")
+        fav = next(iter((await state())["favs"].values()))
+        await page.evaluate("document.getElementById('toast').hidden = true")
+        await page.locator("#favs .fav >> nth=0").screenshot(path=str(OUT / "9-fav-row.png"))
+        await page.click("#favs .fav [data-fa=share]")
+        tx = await page.input_value("#shtx")
+        check(tx.startswith(fav["title"]) and "Ingredients" in tx and "Method" in tx and "1. " in tx, "favourite shares its recipe as text")
+        check(await page.is_visible("#shgo") and await page.is_visible("#shcp") and await page.is_visible("#shwa") and await page.is_visible("#shem"), "share sheet offers Share, Copy, WhatsApp and Email")
+        await page.click("#sheet [data-sh=nut]")
+        tx2 = await page.input_value("#shtx")
+        check("Nutrition per serving" in tx2 and "kcal" in tx2 and ("Claude" in tx2 or "product data" in tx2), "nutrition toggle adds figures and where they come from")
+        check((await page.get_attribute("#shwa", "href")).startswith("https://wa.me/?text=") and (await page.get_attribute("#shem", "href")).startswith("mailto:?subject="), "WhatsApp and email links built from the text")
+        await page.evaluate("document.getElementById('toast').hidden = true")
+        await page.screenshot(path=str(OUT / "9-share-meal-390.png"))
+        await page.emulate_media(color_scheme="dark")
+        await page.screenshot(path=str(OUT / "9-share-meal-dark.png"))
+        await page.emulate_media(color_scheme="light")
+        await page.click("#shgo")
+        await page.wait_for_timeout(100)
+        check(await page.evaluate("window.__shared.length") == 1 and await page.evaluate("window.__shared[0]") == tx2, "Share hands the text to the device's share sheet")
+        await page.click("#shcp")
+        await page.wait_for_timeout(100)
+        check(await page.evaluate("window.__copied[0]") == tx2 and "Copied" in await page.inner_text("#shst"), "Copy text puts it on the clipboard")
+        await page.click("#shx")
+
+        check(await page.locator("#favs .fav .acts [data-fa=share]").count() == 0, "favourite's Share is in its top line, not the action row")
+
+        # a meal card in the cook-again plan: the share icon sits in the card's top line
+        card = page.locator("#pout article >> nth=0")
+        was_open = await card.locator("details.mc").get_attribute("open") is not None
+        check(await card.locator(".acts [data-a=share]").count() == 0 and await card.locator("summary .mh [data-a=share]").count() == 1, "meal card's Share is beside the star, not in the action row")
+        await card.locator("[data-a=share]").click()
+        tx = await page.input_value("#shtx")
+        check(tx.startswith(fav["title"]) and "short" not in tx and "to buy" not in tx.lower(), "meal card shares the recipe without kitchen notes")
+        await page.click("#shx")
+        check((await card.locator("details.mc").get_attribute("open") is not None) == was_open, "tapping the share icon doesn't fold or unfold the card")
+
+        # the several-days plan
+        multi = next(p for p in (await state())["plans"].values() if p.get("multi"))
+        await page.click(f'#phist [data-pid="{multi["id"]}"]')
+        await page.wait_for_timeout(150)
+        check(await page.locator("#pout .hrow2 > h2 + [data-a=shareplan]").count() == 1, "plan's Share sits beside its title")
+        await page.screenshot(path=str(OUT / "9-plan-heading.png"))
+        await page.locator("#pout article >> nth=0").screenshot(path=str(OUT / "9-plan-card.png"))
+        await page.emulate_media(color_scheme="dark")
+        await page.locator("#pout article >> nth=0").screenshot(path=str(OUT / "9-plan-card-dark.png"))
+        await page.emulate_media(color_scheme="light")
+        await page.click("#pout [data-a=shareplan]")
+        tx = await page.input_value("#shtx")
+        check("Day 1" in tx and "Method" in tx and all(m["title"] in tx for m in multi["meals"]), "plan shares every day's meals with recipes")
+        check(("To buy" in tx) == any(not m.get("cooked") and m.get("buy") for m in multi["meals"]), "plan lists what to buy")
+        await page.click("#sheet [data-sh=rec]")
+        check("Method" not in await page.input_value("#shtx"), "plan without recipes is just the menu")
+        await page.click("#shx")
+        opt = next(p for p in (await state())["plans"].values() if p.get("opts"))
+        await page.click(f'#phist [data-pid="{opt["id"]}"]')
+        await page.wait_for_timeout(150)
+        check(await page.locator("#pout [data-a=shareplan]").count() == 0, "an options plan has no plan share, only each option's")
+
+        # shopping list, then a browser without a share sheet or clipboard
+        await page.goto(URL + "#list")
+        await page.wait_for_timeout(200)
+        shown = await page.locator("#slist .row:not(.done)").count()
+        check(await page.is_visible("#sshare") and await page.locator("#slist [data-a=share]").count() == 0, "list's Share is in the heading, not under the list")
+        hy = await page.evaluate("[document.querySelector('#v-list h2').getBoundingClientRect(), document.getElementById('sshare').getBoundingClientRect()].map(r => r.top + r.height / 2)")
+        check(abs(hy[0] - hy[1]) < 6, f"Share lines up with the heading ({hy})")
+        await page.screenshot(path=str(OUT / "9-list-heading-390.png"))
+        await page.set_viewport_size({"width": 320, "height": 700})
+        await page.screenshot(path=str(OUT / "9-list-heading-320.png"))
+        await page.set_viewport_size({"width": 390, "height": 844})
+        await page.click("#sshare")
+        tx = await page.input_value("#shtx")
+        check(tx.startswith("Shopping list") and tx.count("\n- ") == shown and "≈" not in tx, f"list shares the entries shown ({shown})")
+        await page.click("#sheet [data-sh=price]")
+        tx = await page.input_value("#shtx")
+        check("≈ €" in tx and "Estimated total" in tx, "prices toggle adds estimates and a total")
+        await page.screenshot(path=str(OUT / "9-share-list-390.png"))
+        await page.set_viewport_size({"width": 320, "height": 700})
+        await page.screenshot(path=str(OUT / "9-share-list-320.png"))
+        await page.set_viewport_size({"width": 390, "height": 844})
+        await page.click("#shx")
+        await page.evaluate("() => { delete navigator.share; Navigator.prototype.share = undefined; navigator.share = undefined; Object.defineProperty(navigator, 'clipboard', {configurable: true, value: undefined}) }")
+        await page.click("#sshare")
+        check(not await page.is_visible("#shgo") and await page.is_visible("#shcp"), "without a share sheet, Copy text leads")
+        await page.click("#shcp")
+        await page.wait_for_timeout(100)
+        st = await page.inner_text("#shst")
+        check("Copied" in st or "to copy it" in st, f"Copy falls back without the clipboard API ({st!r})")
+        await page.click("#shx")
+        saved_list = (await state())["shopping"]
+        await page.evaluate("() => { const s = JSON.parse(localStorage.getItem('pm-local')); s.shopping = {}; localStorage.setItem('pm-local', JSON.stringify(s)) }")
+        await load("#list")
+        check(not await page.is_visible("#sshare"), "no Share on an empty list")
+        await page.evaluate("l => { const s = JSON.parse(localStorage.getItem('pm-local')); s.shopping = l; localStorage.setItem('pm-local', JSON.stringify(s)) }", saved_list)
 
         print("unsaved pantry changes")
         await load("#pantry")
@@ -826,6 +953,109 @@ async def main():
         await page.screenshot(path=str(OUT / "7b-savebar-dark.png"))
         await page.click("#sbdis")
         await page.emulate_media(color_scheme="light")
+
+        print("packs")
+        # an item bought in packs starts counting what's inside; prices stay per pack
+        async def shelf():
+            m = re.search(r"€([\d.]+)\s*on the shelves", await page.inner_text("#stats"))
+            return float(m.group(1)) if m else -1
+        seed = json.loads(json.dumps(STATE))
+        seed["items"]["i-gyoza"] = {"id": "i-gyoza", "name": "Gyozas", "aliases": ["GYOZAS"], "qty": 1, "unit": "pack", "loc": "freezer", "food": True, "low": 0,
+                                    "bought": "2026-11-20", "price": 3.0, "stores": [{"name": "Mercadona", "addr": "", "date": "2026-11-20", "price": 3.0}]}
+        seed["info"]["i-gyoza"] = {"itemId": "i-gyoza", "size": "20 x 30 g", "match": "barcode", "sources": []}
+        await page.evaluate("s => localStorage.setItem('pm-local', s)", json.dumps(seed))
+        await load("#pantry")
+        v0 = await shelf()
+        await page.click('.row[data-id="i-gyoza"] .nm')
+        await page.click("#dedit")
+        await page.check("#epk")
+        check(await page.input_value("#epn") == "20" and await page.input_value("#epg") == "600", "pack size suggested from the product's size online")
+        await page.screenshot(path=str(OUT / "9a-pack-edit.png"))
+        await page.click("#esave")
+        await page.wait_for_timeout(200)
+        g = (await state())["items"]["i-gyoza"]
+        check(g["unit"] == "pc" and g["qty"] == 20 and g["pack"] == {"n": 20, "g": 600} and len(g["packs"]) == 1 and g["packs"][0]["price"] == 3, "counting what's inside turns 1 pack into 20 pc at €3.00 a pack")
+        check(g["stores"][0]["price"] == 3 and g["price"] == 3, "prices stay per pack")
+        await page.click("#dclose")
+        check(abs(await shelf() - v0) < 0.005, "pantry value unchanged when an item starts counting pieces")
+        row = await page.inner_text('.row[data-id="i-gyoza"]')
+        check("20 pc" in row and "€3.00/pack" in row and "1 pack" in row, f"pantry row shows pieces, packs and the price per pack ({row!r})")
+        for _ in range(6):
+            await page.click('.row[data-id="i-gyoza"] [data-a=dec]')
+        await page.click("#sbsave")
+        await page.wait_for_timeout(200)
+        check(abs(await shelf() - (v0 - 0.9)) < 0.005, "using 6 of 20 takes 6/20 of the pack's price off the value")
+
+        await load("#add")
+        await page.evaluate("""() => { window.__R0 = window.__R.receipt; window.__R.receipt = {store: 'Lidl', store_address: '', date: '2026-11-21', total: 2.4,
+          lines: [{raw: 'GYOZAS', name: 'Gyozas', match: 'i-gyoza', qty: 1, unit: 'pc', total: 2.4, loc: 'freezer', food: true, skip: false, part: 1, pos: 0.3, list: null}]}; }""")
+        await page.set_input_files("#rf", str(FIX / "receipt.jpg"))
+        await page.wait_for_timeout(1500)
+        check(await page.input_value('.rl[data-k="0"] [data-f=unit]') == "pack" and await page.input_value('.rl[data-k="0"] [data-f=pn]') == "20", "receipt line for it is read as a pack, sized like the last one")
+        await page.fill('.rl[data-k="0"] [data-f=pn]', "12")
+        await page.screenshot(path=str(OUT / "9b-pack-receipt.png"))
+        await page.click("#rok")
+        await page.wait_for_timeout(500)
+        g = (await state())["items"]["i-gyoza"]
+        ps = g.get("packs") or []
+        check(g["qty"] == 26 and len(ps) == 2 and ps[1]["n"] == 12 and ps[1]["price"] == 2.4 and ps[1].get("store") == "Lidl" and ps[1].get("g") == 360, f"a second pack keeps its own size, price and shop ({ps!r})")
+        check(g["price"] == 2.4 and g["stores"][0]["name"] == "Lidl" and g["stores"][0]["price"] == 2.4, "last price is the new pack's")
+        await load("#pantry")
+        check(abs(await shelf() - (v0 - 0.9 + 2.4)) < 0.005, "pantry value adds the new pack at its own price")
+        await page.click('.row[data-id="i-gyoza"] .nm')
+        txt = await page.inner_text("#sheet")
+        check("Pack of 20 pc" in txt and "Pack of 12 pc" in txt and "14 left" in txt and "used first" in txt, "item page lists each pack, oldest used first")
+        await page.screenshot(path=str(OUT / "9c-packs.png"), full_page=False)
+        await page.locator("#dpk").scroll_into_view_if_needed()
+        await page.screenshot(path=str(OUT / "9d-packs-list.png"))
+        await page.click("#dclose")
+        for _ in range(16):
+            await page.click('.row[data-id="i-gyoza"] [data-a=dec]')
+        await page.click("#sbsave")
+        await page.wait_for_timeout(200)
+        ps = (await state())["items"]["i-gyoza"]["packs"]
+        check(len(ps) == 1 and ps[0]["n"] == 12 and ps[0]["left"] == 10, "using pieces empties the oldest pack first")
+        check(abs(await shelf() - (v0 - 3 + 2.0)) < 0.005, "value counts what's left of each pack")
+
+        await page.click('.row[data-id="i-gyoza"] .nm')
+        await page.click("#dpk .pk >> nth=0")
+        await page.fill("#pkn", "14")
+        await page.screenshot(path=str(OUT / "9e-pack-fix.png"))
+        await page.click("[data-pkform] .pri")
+        await page.wait_for_timeout(200)
+        g = (await state())["items"]["i-gyoza"]
+        check(g["packs"][0]["n"] == 14 and g["packs"][0]["left"] == 12 and g["qty"] == 12 and g["packs"][0]["price"] == 2.4 and g["packs"][0]["g"] == 420 and g["pack"]["n"] == 12, "fixing a pack's size moves what's left with it, keeps its price and not the size of new packs")
+        await page.emulate_media(color_scheme="dark")
+        await page.locator("#dpk").scroll_into_view_if_needed()
+        await page.screenshot(path=str(OUT / "9f-packs-dark.png"))
+        await page.emulate_media(color_scheme="light")
+        await page.click("#dclose")
+
+        await load("#meals")
+        await page.click("#pgo")
+        await page.wait_for_timeout(900)
+        prompt = await page.evaluate("window.__prompts[window.__prompts.length-1]")
+        check("Gyozas | 12 pc (packs of 12 pc, about 30 g each)" in prompt, "meal planning sees pieces, the usual pack size and the weight")
+
+        await page.evaluate("""() => { const s = JSON.parse(localStorage.getItem('pm-local'));
+          s.shopping['t-gy'] = {id: 't-gy', name: 'Gyozas', itemId: 'i-gyoza', qty: 2, unit: 'pack', note: '', done: true, t: 1};
+          localStorage.setItem('pm-local', JSON.stringify(s)); }""")
+        await load("#list")
+        check("€4.80" in await page.inner_text('#slist .row[data-id="t-gy"]'), "list estimate prices packs at the last pack price")
+        await page.click("#slist [data-a=stock]")
+        await page.wait_for_timeout(300)
+        g = (await state())["items"]["i-gyoza"]
+        check(g["qty"] == 36 and len(g["packs"]) == 2 and g["packs"][1]["k"] == 2 and g["packs"][1]["n"] == 12, "putting 2 packs from the list in the pantry adds 2 packs of the last size")
+
+        await load("#pantry")
+        await page.click('.row[data-id="i-gyoza"] .nm')
+        await page.click("#dedit")
+        await page.uncheck("#epk")
+        await page.click("#esave")
+        await page.wait_for_timeout(200)
+        g = (await state())["items"]["i-gyoza"]
+        check(g["unit"] == "pack" and "packs" not in g and abs(g["qty"] - (12/14 + 2)) < 0.01 and g["price"] == 2.4, "counting can be turned off: back to whole packs")
+        await page.click("#dclose")
 
         print("connection indicator")
         # a second page with a simulated shared db whose snapshots the test sends by hand
