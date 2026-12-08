@@ -838,6 +838,110 @@ async def main():
         await page.click("#sbdis")
         await page.emulate_media(color_scheme="light")
 
+        print("packs")
+        # an item bought in packs starts counting what's inside; prices stay per pack
+        import re
+        async def shelf():
+            m = re.search(r"€([\d.]+)\s*on the shelves", await page.inner_text("#stats"))
+            return float(m.group(1)) if m else -1
+        seed = json.loads(json.dumps(STATE))
+        seed["items"]["i-gyoza"] = {"id": "i-gyoza", "name": "Gyozas", "aliases": ["GYOZAS"], "qty": 1, "unit": "pack", "loc": "freezer", "food": True, "low": 0,
+                                    "bought": "2026-11-20", "price": 3.0, "stores": [{"name": "Mercadona", "addr": "", "date": "2026-11-20", "price": 3.0}]}
+        seed["info"]["i-gyoza"] = {"itemId": "i-gyoza", "size": "20 x 30 g", "match": "barcode", "sources": []}
+        await page.evaluate("s => localStorage.setItem('pm-local', s)", json.dumps(seed))
+        await load("#pantry")
+        v0 = await shelf()
+        await page.click('.row[data-id="i-gyoza"] .nm')
+        await page.click("#dedit")
+        await page.check("#epk")
+        check(await page.input_value("#epn") == "20" and await page.input_value("#epg") == "600", "pack size suggested from the product's size online")
+        await page.screenshot(path=str(OUT / "9a-pack-edit.png"))
+        await page.click("#esave")
+        await page.wait_for_timeout(200)
+        g = (await state())["items"]["i-gyoza"]
+        check(g["unit"] == "pc" and g["qty"] == 20 and g["pack"] == {"n": 20, "g": 600} and len(g["packs"]) == 1 and g["packs"][0]["price"] == 3, "counting what's inside turns 1 pack into 20 pc at €3.00 a pack")
+        check(g["stores"][0]["price"] == 3 and g["price"] == 3, "prices stay per pack")
+        await page.click("#dclose")
+        check(abs(await shelf() - v0) < 0.005, "pantry value unchanged when an item starts counting pieces")
+        row = await page.inner_text('.row[data-id="i-gyoza"]')
+        check("20 pc" in row and "€3.00/pack" in row and "1 pack" in row, f"pantry row shows pieces, packs and the price per pack ({row!r})")
+        for _ in range(6):
+            await page.click('.row[data-id="i-gyoza"] [data-a=dec]')
+        await page.click("#sbsave")
+        await page.wait_for_timeout(200)
+        check(abs(await shelf() - (v0 - 0.9)) < 0.005, "using 6 of 20 takes 6/20 of the pack's price off the value")
+
+        await load("#add")
+        await page.evaluate("""() => { window.__R0 = window.__R.receipt; window.__R.receipt = {store: 'Lidl', store_address: '', date: '2026-11-21', total: 2.4,
+          lines: [{raw: 'GYOZAS', name: 'Gyozas', match: 'i-gyoza', qty: 1, unit: 'pc', total: 2.4, loc: 'freezer', food: true, skip: false, part: 1, pos: 0.3, list: null}]}; }""")
+        await page.set_input_files("#rf", str(FIX / "receipt.jpg"))
+        await page.wait_for_timeout(1500)
+        check(await page.input_value('.rl[data-k="0"] [data-f=unit]') == "pack" and await page.input_value('.rl[data-k="0"] [data-f=pn]') == "20", "receipt line for it is read as a pack, sized like the last one")
+        await page.fill('.rl[data-k="0"] [data-f=pn]', "12")
+        await page.screenshot(path=str(OUT / "9b-pack-receipt.png"))
+        await page.click("#rok")
+        await page.wait_for_timeout(500)
+        g = (await state())["items"]["i-gyoza"]
+        ps = g.get("packs") or []
+        check(g["qty"] == 26 and len(ps) == 2 and ps[1]["n"] == 12 and ps[1]["price"] == 2.4 and ps[1].get("store") == "Lidl" and ps[1].get("g") == 360, f"a second pack keeps its own size, price and shop ({ps!r})")
+        check(g["price"] == 2.4 and g["stores"][0]["name"] == "Lidl" and g["stores"][0]["price"] == 2.4, "last price is the new pack's")
+        await load("#pantry")
+        check(abs(await shelf() - (v0 - 0.9 + 2.4)) < 0.005, "pantry value adds the new pack at its own price")
+        await page.click('.row[data-id="i-gyoza"] .nm')
+        txt = await page.inner_text("#sheet")
+        check("Pack of 20 pc" in txt and "Pack of 12 pc" in txt and "14 left" in txt and "used first" in txt, "item page lists each pack, oldest used first")
+        await page.screenshot(path=str(OUT / "9c-packs.png"), full_page=False)
+        await page.locator("#dpk").scroll_into_view_if_needed()
+        await page.screenshot(path=str(OUT / "9d-packs-list.png"))
+        await page.click("#dclose")
+        for _ in range(16):
+            await page.click('.row[data-id="i-gyoza"] [data-a=dec]')
+        await page.click("#sbsave")
+        await page.wait_for_timeout(200)
+        ps = (await state())["items"]["i-gyoza"]["packs"]
+        check(len(ps) == 1 and ps[0]["n"] == 12 and ps[0]["left"] == 10, "using pieces empties the oldest pack first")
+        check(abs(await shelf() - (v0 - 3 + 2.0)) < 0.005, "value counts what's left of each pack")
+
+        await page.click('.row[data-id="i-gyoza"] .nm')
+        await page.click("#dpk .pk >> nth=0")
+        await page.fill("#pkn", "14")
+        await page.screenshot(path=str(OUT / "9e-pack-fix.png"))
+        await page.click("[data-pkform] .pri")
+        await page.wait_for_timeout(200)
+        g = (await state())["items"]["i-gyoza"]
+        check(g["packs"][0]["n"] == 14 and g["packs"][0]["left"] == 12 and g["qty"] == 12 and g["packs"][0]["price"] == 2.4 and g["packs"][0]["g"] == 420 and g["pack"]["n"] == 12, "fixing a pack's size moves what's left with it, keeps its price and not the size of new packs")
+        await page.emulate_media(color_scheme="dark")
+        await page.locator("#dpk").scroll_into_view_if_needed()
+        await page.screenshot(path=str(OUT / "9f-packs-dark.png"))
+        await page.emulate_media(color_scheme="light")
+        await page.click("#dclose")
+
+        await load("#meals")
+        await page.click("#pgo")
+        await page.wait_for_timeout(900)
+        prompt = await page.evaluate("window.__prompts[window.__prompts.length-1]")
+        check("Gyozas | 12 pc (packs of 12 pc, about 30 g each)" in prompt, "meal planning sees pieces, the usual pack size and the weight")
+
+        await page.evaluate("""() => { const s = JSON.parse(localStorage.getItem('pm-local'));
+          s.shopping['t-gy'] = {id: 't-gy', name: 'Gyozas', itemId: 'i-gyoza', qty: 2, unit: 'pack', note: '', done: true, t: 1};
+          localStorage.setItem('pm-local', JSON.stringify(s)); }""")
+        await load("#list")
+        check("€4.80" in await page.inner_text('#slist .row[data-id="t-gy"]'), "list estimate prices packs at the last pack price")
+        await page.click("#slist [data-a=stock]")
+        await page.wait_for_timeout(300)
+        g = (await state())["items"]["i-gyoza"]
+        check(g["qty"] == 36 and len(g["packs"]) == 2 and g["packs"][1]["k"] == 2 and g["packs"][1]["n"] == 12, "putting 2 packs from the list in the pantry adds 2 packs of the last size")
+
+        await load("#pantry")
+        await page.click('.row[data-id="i-gyoza"] .nm')
+        await page.click("#dedit")
+        await page.uncheck("#epk")
+        await page.click("#esave")
+        await page.wait_for_timeout(200)
+        g = (await state())["items"]["i-gyoza"]
+        check(g["unit"] == "pack" and "packs" not in g and abs(g["qty"] - (12/14 + 2)) < 0.01 and g["price"] == 2.4, "counting can be turned off: back to whole packs")
+        await page.click("#dclose")
+
         print("connection indicator")
         # a second page with a simulated shared db whose snapshots the test sends by hand
         live = await ctx.new_page()
