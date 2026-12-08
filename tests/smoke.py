@@ -56,7 +56,16 @@ window.claude = { use: async (name) => {
               : prompt.includes('Read this supermarket receipt') ? 'receipt'
               : prompt.includes('grocery products I bought') ? 'products'
               : prompt.includes('different options for one') ? 'options' : 'plan';
-    return { text: JSON.stringify(window.__R[key]) };
+    const text = JSON.stringify(window.__R[key]);
+    // Stream it like the real thing: many chunks, each with the text so far. Record which spinner is
+    // on the page after each one, so tests can check it is kept rather than rebuilt.
+    window.__spins = [];
+    if (opts && opts.onText) for (let i = 1; i <= 12; i++) {
+      opts.onText({ text: text.slice(0, Math.ceil(text.length * i / 12)) });
+      window.__spins.push(document.querySelector('.spin'));
+      await new Promise(r => setTimeout(r, 5));
+    }
+    return { text };
   };
   f.limits = async () => ({ images: true });
   return f;
@@ -604,6 +613,8 @@ async def main():
         await page.click("#pslot [data-s=lunch]")
         await page.click("#pgo")
         await page.wait_for_timeout(900)
+        spins = await page.evaluate("(() => { const s = window.__spins || []; const late = s.filter(Boolean); return {n: s.length, shown: late.length, same: late.every(x => x === late[0])}; })()")
+        check(spins["shown"] >= 3 and spins["same"], f"spinner is kept while recipes stream in, not rebuilt ({spins!r})")
         prompt = await page.evaluate("window.__prompts[window.__prompts.length-1]")
         check("3 different options for one lunch" in prompt and '"rank"' in prompt, "one meal asks for three ranked options")
         check(await page.locator("#pout article").count() == 3, "three options shown")

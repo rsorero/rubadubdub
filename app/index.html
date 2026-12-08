@@ -625,7 +625,13 @@ function keepOpen(el,html){
   el.innerHTML=html;
   for(const k of open){const d=el.querySelector('details[data-key="'+CSS.escape(k)+'"]');if(d)d.open=true}
 }
-function status(el,txt,spin){el.innerHTML=txt?'<div class="status">'+(spin?'<span class="spin"></span>':'')+'<span>'+esc(txt)+'</span></div>':''}
+function status(el,txt,spin){
+  if(!txt){el.innerHTML='';return}
+  // Keep the same spinner when only the words change: rebuilding it restarts the rotation and it wobbles (issue #10).
+  const box=el.firstElementChild;
+  if(box&&box.classList.contains('status')&&!!box.querySelector('.spin')===!!spin){const t=box.lastElementChild;if(t.textContent!==txt)t.textContent=txt;return}
+  el.innerHTML='<div class="status">'+(spin?'<span class="spin"></span>':'')+'<span>'+esc(txt)+'</span></div>'
+}
 const opts=(arr,sel)=>arr.map(([v,l])=>'<option value="'+esc(v)+'"'+(v===sel?' selected':'')+'>'+esc(l)+'</option>').join('');
 const unitOpts=s=>opts(UNITS.map(u=>[u,u]),s);
 const locOpts=s=>opts(LOCS.map(l=>[l[0],l[1]]),s);
