@@ -505,7 +505,7 @@ details.hsum[open]>summary::after{content:"Hide"}
       <summary><span>Options</span><small id="poptsum"></small></summary>
     <div class="g3">
       <div><label class="f" for="psv">Servings</label><input id="psv" type="number" min="1" max="12" value="2"></div>
-      <div><label class="f" for="ptime">Time</label><select id="ptime"><option value="0">Any</option><option value="20">20 min</option><option value="40" selected>40 min</option><option value="60">1 hour</option></select></div>
+      <div><label class="f" for="ptime">Time</label><select id="ptime"><option value="0">Any</option><option value="20">20 min</option><option value="40" selected>40 min</option><option value="60">1 hour</option><option value="simple">Simple</option></select></div>
       <div><label class="f" for="puse">Shopping</label><select id="puse"><option value="strict">Only mine</option><option value="mostly" selected>Few extras</option><option value="open">Shop freely</option></select></div>
     </div>
     <div class="g3" style="grid-template-columns:minmax(0,1fr)">
@@ -2069,8 +2069,8 @@ const homeText=()=>homeWhere()?' ('+homeWhere()+')':'';
 $('#pwhere').addEventListener('change',e=>{const w=e.target.value.trim().slice(0,80);if(w===homeWhere())return;put('settings',{...(S.settings.home||{}),id:'home',where:w});toast(w?'Saved':'Cleared')});
 function optSum(){
   const el=$('#poptsum');if(!el)return;const sel=id=>{const x=$('#'+id);return x.options[x.selectedIndex]?x.options[x.selectedIndex].text:''};
-  const sv=Math.max(1,Math.min(12,num($('#psv').value)||2)),t=+$('#ptime').value;
-  el.textContent=[sv+(sv>1?' servings':' serving'),t?sel('ptime'):'any time',sel('puse').toLowerCase(),FOCUSN[$('#pfocus').value].toLowerCase()].join(', ');
+  const sv=Math.max(1,Math.min(12,num($('#psv').value)||2)),tv=$('#ptime').value;
+  el.textContent=[sv+(sv>1?' servings':' serving'),tv==='simple'?'simple':+tv?sel('ptime'):'any time',sel('puse').toLowerCase(),FOCUSN[$('#pfocus').value].toLowerCase()].join(', ');
 }
 $('#popts').addEventListener('input',optSum);$('#popts').addEventListener('change',optSum);optSum();
 $('#byhand').addEventListener('click',()=>{$('#mfh').scrollIntoView({behavior:'smooth',block:'start'});$('#mn').focus({preventScroll:true})});
@@ -2141,6 +2141,8 @@ const RULES=`- Respect my notes strictly, including allergies and intolerances. 
 - grams: total weight in grams (ml for liquids) of that ingredient in the whole recipe, all servings together. Use the pack size to convert.
 - n100: best estimate of that ingredient's nutrition per 100 g as bought, as [kcal, protein g, carbohydrate g, sugars g, fat g, saturates g, fibre g, salt g]. Copy the kitchen's per100 figures when given.
 - Recipes are simple home cooking: 3 to 7 short steps with times and heat levels.`;
+// "Simple" in the Time options: about effort, not portion size (that's what Snack is for)
+const SIMPLE=`- SIMPLE MEALS: keep every meal as simple as possible, the kind of thing you make without thinking, like eggs on toast, beans on toast, a cheese toastie, pasta with butter and parmesan, or yoghurt with fruit and granola. At most about 5 ingredients besides salt, pepper and oil; 2 to 4 short steps (this replaces the 3 to 7 above); one pan, pot or toaster at most, or no cooking; basic techniques only; ready in about 15 minutes with little washing up. Simple means little effort, not a small portion: serve a normal amount for the meal.`;
 function normIng(u){const o={amount:String(u.amount||'').slice(0,80),grams:Math.max(0,num(u.grams))};if(Array.isArray(u.n100)&&u.n100.length>=2)o.n=u.n100.slice(0,8).map(x=>x==null||x===''?null:Math.max(0,num(x)));return o}
 function normMeal(m,d){
   return{day:Math.max(1,num(m.day)||d.day||1),slot:SLOTN[m.slot]?m.slot:(d.slot||'dinner'),title:String(m.title||d.title||'Meal'),summary:String(m.summary||''),time_min:num(m.time_min),servings:num(m.servings)||d.servings||2,
@@ -2183,8 +2185,8 @@ async function genPlan(){
   const food=foodNow();
   const multi=pmode==='multi',slots=multi?[...document.querySelectorAll('#pslots input:checked')].map(c=>c.value):[pslot];
   if(!slots.length){status($('#pstat'),'Pick at least one meal.');return}
-  const days=multi?+$('#pdays').value:1,sv=Math.max(1,Math.min(12,num($('#psv').value)||2)),time=+$('#ptime').value,useM=$('#puse').value,note=$('#pnote').value.trim(),focus=$('#pfocus').value;
-  pref('plan',{mode:pmode,slot:pslot,slots,psv:sv,ptime:time,puse:useM,pnote:note,pdays:days,pfocus:focus,kit:pkit});
+  const days=multi?+$('#pdays').value:1,sv=Math.max(1,Math.min(12,num($('#psv').value)||2)),tv=$('#ptime').value,simple=tv==='simple',time=simple?0:+tv||0,useM=$('#puse').value,note=$('#pnote').value.trim(),focus=$('#pfocus').value;
+  pref('plan',{mode:pmode,slot:pslot,slots,psv:sv,ptime:simple?'simple':time,puse:useM,pnote:note,pdays:days,pfocus:focus,kit:pkit});
   if(!food.length&&useM==='strict'){status($('#pstat'),'Your pantry has no food yet. Add some first, or allow shopping.');return}
   busyAI=true;$('#pgo').disabled=true;status($('#pstat'),'Looking through your kitchen…',true);
   const rule={strict:'Use ONLY items from my kitchen. "buy" must be empty for every meal.',mostly:'Build meals mainly from my kitchen; at most 2 or 3 cheap extra ingredients per meal.',open:'Use my kitchen where it makes sense; extra ingredients are fine.'}[useM];
@@ -2195,7 +2197,7 @@ MY KITCHEN (${INVHEAD}):
 ${invLines(food)||'(empty)'}
 Always available without listing: salt, black pepper, water.
 
-REQUEST: ${multi?`${days} days; meals each day: ${slots.join(', ')}`:`${NOPT} different options for one ${slots[0]}, so I can choose`}. ${sv} servings per meal.${time?` At most ${time} minutes total per meal.`:''}
+REQUEST: ${multi?`${days} days; meals each day: ${slots.join(', ')}`:`${NOPT} different options for one ${slots[0]}, so I can choose`}. ${sv} servings per meal.${time?` At most ${time} minutes total per meal.`:''}${simple?' Keep every meal simple (see SIMPLE MEALS below).':''}
 Kitchen equipment: ${kitText(pkit)}
 Nutrition focus: ${FOCUS[focus]}
 Shopping: ${rule}
@@ -2204,7 +2206,7 @@ ${favTxt}
 RULES
 ${RULES}
 - Each meal is a different dish; vary proteins and styles. Biscuits, sweets and snacks only for snack or breakfast slots or as a side.
-${multi?'':`- These are ${NOPT} alternatives, not a plan: each may use my kitchen on its own (the qty_used limit applies per option). Rank them best first by how well they fit: using what expires soonest, needing little or nothing to buy, the nutrition focus and the time. Give each "rank" (1 = best) and "why": one short line on why it ranks there, e.g. "Uses the fish before it expires, nothing to buy".
+${simple?SIMPLE+'\n':''}${multi?'':`- These are ${NOPT} alternatives, not a plan: each may use my kitchen on its own (the qty_used limit applies per option). Rank them best first by how well they fit: using what expires soonest, needing little or nothing to buy, the nutrition focus and the time. Give each "rank" (1 = best) and "why": one short line on why it ranks there, e.g. "Uses the fish before it expires, nothing to buy".
 `}Reply with JSON only:
 {"title":"short ${multi?'plan':'title for these options, e.g. Dinner ideas'} title","meals":[${multi?MEALSHAPE(sv):MEALSHAPE(sv).replace('{"day":1,','{"rank":1,"why":"","day":1,')}]}`;
   try{
@@ -2214,7 +2216,7 @@ ${multi?'':`- These are ${NOPT} alternatives, not a plan: each may use my kitche
     let meals=(Array.isArray(out.meals)?out.meals:[]).map((m,i)=>{const x=normMeal(m,{slot:slots[0],servings:sv,noBuy:useM==='strict',opts:!multi,rank:i+1});const fid=favByTitle[norm(x.title)];if(fid)x.favId=fid;return x});
     if(!multi){meals=meals.slice(0,NOPT).map(x=>({...x,day:1,slot:slots[0]})).sort((a,b)=>a.rank-b.rank);meals.forEach((x,i)=>x.rank=i+1)}
     if(!meals.length)throw{message:'No meals came back. Try again.'};
-    const plan={id:uid('p'),title:String(out.title||(multi?days+'-day plan':SLOTN[slots[0]]+' ideas')),multi,...(multi?{}:{opts:true}),t:Date.now(),meals,kit:pkit.slice(),focus,note,useM};
+    const plan={id:uid('p'),title:String(out.title||(multi?days+'-day plan':SLOTN[slots[0]]+' ideas')),multi,...(multi?{}:{opts:true}),t:Date.now(),meals,kit:pkit.slice(),focus,note,useM,...(simple?{simple:true}:{})};
     put('plans',plan);curPlan=plan.id;logEv('planned',{planId:plan.id,name:plan.title,qty:meals.length});
     const old=Object.values(S.plans).sort((a,b)=>b.t-a.t).slice(15);for(const p of old)del('plans',p.id);
     status($('#pstat'),'');schedule();
@@ -2270,7 +2272,7 @@ function renderPlans(){
   if(p){
     const allBuy=p.meals.flatMap(m=>m.cooked?[]:m.buy).filter(b=>!shop().some(s=>!s.done&&norm(s.name)===norm(b.name)));
     const order=planOrder(p);
-    const meta=[p.kit?'Kitchen: '+(p.kit.length?p.kit.map(KITN).join(', '):'none'):'',p.focus?'Focus: '+FOCUSN[p.focus]:''].filter(Boolean).join(' · ');
+    const meta=[p.simple?'Simple':'',p.kit?'Kitchen: '+(p.kit.length?p.kit.map(KITN).join(', '):'none'):'',p.focus?'Focus: '+FOCUSN[p.focus]:''].filter(Boolean).join(' · ');
     let h=(p.multi?'<div class="hrow2"><h2>'+esc(p.title)+'</h2>'+shPill('data-a="shareplan"')+'</div>':'<h2>'+esc(p.title)+'</h2>')+(meta?'<p class="cov" style="margin-top:-6px">'+esc(meta)+'</p>':'')+(p.opts&&p.meals.length>1?'<p class="cov optnote">'+p.meals.length+' options, best match first. Tap one to see it.</p>':'')+(p.multi&&allBuy.length?'<button type="button" class="ghost wide" data-a="allbuy" style="margin:4px 0">Add all '+allBuy.length+' missing to the list</button>':'');
     let lastDay=null;
     for(const k of order){const m=p.meals[k];if(p.multi&&m.day!==lastDay){lastDay=m.day;h+=dayHead(p,m.day,order.filter(x=>p.meals[x].day===m.day))}h+=mealHTML(p,m,k)}
@@ -2532,7 +2534,7 @@ Change as little as possible: keep the same dish, title, summary, ingredients, a
 ${others.length?`You may also change the other uncooked meals (k = ${others.join(', ')}), but only where needed: to keep each kitchen item's total qty_used across the plan within what I have, to avoid repeating the changed dish or its main protein on the same day, or to keep the plan's nutrition in line with the focus. Change those meals as little as possible too, and return only the meals you changed.`:'Do not change any other meal.'}
 
 RULES
-${RULES}
+${RULES}${p.simple?'\n'+SIMPLE:''}
 Reply with JSON only: {"meals":[{"k":${tw.k},"change":"what changed, in a few words", ...all meal fields as in ${MEALSHAPE(tw.sv)}}]}. Every returned meal has "k" and "change", and all its fields in full.`;
   busyAI=true;const go=$('#twgo');if(go)go.disabled=true;status($('#twst'),'Updating the recipe…',true);
   try{
