@@ -17,9 +17,10 @@ This file adds where things stand, what's open, and what tripped us up before.
   the artifact, so republish `tools/lookup.py` whenever it changes.
 - **Location** (city, usual shop) is the `settings/home` document, set on the Meals tab.
   It is never in code.
-- **Live version:** matches `main` (8 December 2026): everything up to #15, which is pack
-  counting (#12), meal freshness (#13), sharing (#14) and who last edited (#15) on top of #11.
-  Earlier that day a deploy from `main` had removed sharing and meal freshness, because their
+- **Live version:** matches `main` (11 December 2026):
+  everything up to #17, the Simple meals option. Before that, #15 brought pack counting (#12),
+  meal freshness (#13), sharing (#14) and who last edited (#15) on top of #11.
+  On 8 December a deploy from `main` had removed sharing and meal freshness, because their
   branches had been deployed without a PR. So open a PR for whatever you deploy, and before
   deploying, check the live page against `main` and any open branches (see "Parallel sessions" below).
 
@@ -30,7 +31,7 @@ This file adds where things stand, what's open, and what tripped us up before.
 | Pantry | Stock by shelf (fruit and veg, fridge, freezer, cupboard, drinks, household), a "Use soon" group for expired and soon-expiring items, +/− and Empty, search, store filter, item sheet with product details, purchase date, "View receipt" and expiry date (scan, enter, confirm) |
 | Add | Receipt photo or text, product photos (expiry dates read from the same photos), barcode, by hand. Everything Claude reads is reviewed before it's added. Past receipts open in a viewer with the photo beside the lines |
 | List | Shopping list grouped by shop, with shop filter pills; each entry can have its own shop (tap its name to change shop, amount or note). Last price and place bought; the count and estimated total are in the header |
-| Meals | One meal (three ranked options) or several days from what's in stock, options (servings, time, shopping, nutrition focus, kitchen equipment, notes, location), collapsible meal cards, nutrition per serving and per day, recipe, Tweak, Cooked it, favourites |
+| Meals | One meal (three ranked options) or several days from what's in stock, options (servings, time or Simple, shopping, nutrition focus, kitchen equipment, notes, location), collapsible meal cards, nutrition per serving and per day, recipe, Tweak, Cooked it, favourites |
 | History | Everything that happened (pantry, adding, list, meals), with search, kind, date, shop and item filters, and summaries of spend per month and shop, most bought items, meals cooked and waste. Entries from before logging started are rebuilt from receipts, plans, favourites and items |
 
 Every tab has a line of figures in the header (Pantry: stock, low, use soon, value; Add:
@@ -290,6 +291,23 @@ changes what a pack is worth.
   yet: reading the pack count from product photos.
 - Smoke checks: the "packs" block. Screenshots `9a`–`9f`.
 
+## Simple meals (deployed 11 December 2026, PR #17)
+
+The owner asked for a "Simple" choice beside the time limits: a super simple recipe with few
+ingredients that is easy and fast to make, like eggs on toast. It's about effort, not portion
+size (that's what the Snack slot is for).
+
+- `<option value="simple">` in `#ptime`. `genPlan()` reads it as `simple` (no minute limit) and
+  adds the `SIMPLE` rule (defined after `RULES`) to the prompt: at most about 5 ingredients
+  besides salt, pepper and oil, 2 to 4 steps (replacing the 3 to 7 in `RULES`), one pan or none,
+  about 15 minutes, a normal portion.
+- The saved preference `pm-plan.ptime` is `"simple"` or a number of minutes. Plans made with it
+  store `simple: true`, show "Simple" in their summary line, and Tweak adds the same rule.
+- Favourites are still offered with their own recipes, so a favourite that isn't simple can
+  appear in a Simple plan.
+- Not yet checked: real recipes from Claude with Simple on (the smoke test uses fixture replies).
+- Smoke checks: the "simple meals" block and a line in "tweak". Screenshots `5d`, `5e`.
+
 ## Barcode then photo (fixed 27 November 2026, artifact version 19)
 
 - A product photo of something added the same day (for example scanned by barcode a minute earlier)
@@ -410,6 +428,13 @@ changes what a pack is worth.
   workflow runs gitleaks on every push instead; check the Actions tab.
 - **Creating or editing scheduled tasks** can be stopped by a safety check. Explain what the
   change does and let the owner approve it.
+- **Quick check that live matches `main`.** `list_files` gives the live file's size: on
+  11 December it was the size of `main`'s `app/index.html` plus 546 bytes, the wrapper the
+  publish tool adds (the sha256 differs because of it). The same 546 bytes on top of your file
+  after publishing means nothing else changed. A different gap means live came from somewhere
+  else: read it and diff before deploying.
+- **`publish_files` can refuse the first call** because invited guests from outside the
+  organisation can open the artifact. Sending the same call again went through.
 - **`publish_files` won't serve `.py`,** hence `tools/lookup.py` → `tools/lookup.py.txt`.
 - **The Artifact publish tool refuses an update until the live version has been viewed.**
   The first publish comes back with a diff of the live page against yours. If every line
