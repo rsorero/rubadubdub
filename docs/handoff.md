@@ -17,12 +17,11 @@ This file adds where things stand, what's open, and what tripped us up before.
   the artifact, so republish `tools/lookup.py` whenever it changes.
 - **Location** (city, usual shop) is the `settings/home` document, set on the Meals tab.
   It is never in code.
-- **Live version:** published 8 December 2026 from branch `claude/zealous-knuth-ps01dq` (PR #15),
-  which contains, in this order, `main` up to #11, pack counting (#12), meal freshness (#13),
-  sharing (#14) and who last edited (#15). Each PR builds on the one before: merge them in that
-  order, and then the live app matches `main`. Until they are merged, deploying `main` alone
-  would remove that work, as happened once on 8 December. Always check "Parallel sessions" below,
-  and open a PR for whatever you deploy.
+- **Live version:** matches `main` (8 December 2026): everything up to #15, which is pack
+  counting (#12), meal freshness (#13), sharing (#14) and who last edited (#15) on top of #11.
+  Earlier that day a deploy from `main` had removed sharing and meal freshness, because their
+  branches had been deployed without a PR. So open a PR for whatever you deploy, and before
+  deploying, check the live page against `main` and any open branches (see "Parallel sessions" below).
 
 ## What the app does
 
