@@ -17,8 +17,9 @@ This file adds where things stand, what's open, and what tripped us up before.
   the artifact, so republish `tools/lookup.py` whenever it changes.
 - **Location** (city, usual shop) is the `settings/home` document, set on the Meals tab.
   It is never in code.
-- **Live version:** matches `main` (11 December 2026):
-  everything up to #17, the Simple meals option. Before that, #15 brought pack counting (#12),
+- **Live version:** matches `main` (16 December 2026):
+  everything up to #21, product categories (issue #20). Before that, #17 brought the Simple
+  meals option, and #15 brought pack counting (#12),
   meal freshness (#13), sharing (#14) and who last edited (#15) on top of #11.
   On 8 December a deploy from `main` had removed sharing and meal freshness, because their
   branches had been deployed without a PR. So open a PR for whatever you deploy, and before
@@ -321,7 +322,7 @@ size (that's what the Snack slot is for).
 - Not yet checked: real recipes from Claude with Simple on (the smoke test uses fixture replies).
 - Smoke checks: the "simple meals" block and a line in "tweak". Screenshots `5d`, `5e`.
 
-## Product categories (built 16 December 2026, issue #20)
+## Product categories (deployed 16 December 2026, PR #21, issue #20)
 
 The owner asked for category tags (Spices, Canned, Fruit, Veg, Pastry…) to filter and sort the
 Pantry by, not only by where things are kept. Plan and open questions in
