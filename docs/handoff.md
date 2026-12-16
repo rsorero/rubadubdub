@@ -28,7 +28,7 @@ This file adds where things stand, what's open, and what tripped us up before.
 
 | Tab | What's there |
 |---|---|
-| Pantry | Stock by shelf (fruit and veg, fridge, freezer, cupboard, drinks, household), a "Use soon" group for expired and soon-expiring items, +/− and Empty, search, store filter, item sheet with product details, purchase date, "View receipt" and expiry date (scan, enter, confirm) |
+| Pantry | Stock grouped by shelf (fruit and veg, fridge, freezer, cupboard, drinks, household) or by category, a "Use soon" group for expired and soon-expiring items, +/− and Empty, search, a sort and filter sheet (category, shop, sort by name, use first or recently bought), item sheet with product details, purchase date, "View receipt" and expiry date (scan, enter, confirm) |
 | Add | Receipt photo or text, product photos (expiry dates read from the same photos), barcode, by hand. Everything Claude reads is reviewed before it's added. Past receipts open in a viewer with the photo beside the lines |
 | List | Shopping list grouped by shop, with shop filter pills; each entry can have its own shop (tap its name to change shop, amount or note). Last price and place bought; the count and estimated total are in the header |
 | Meals | One meal (three ranked options) or several days from what's in stock, options (servings, time or Simple, shopping, nutrition focus, kitchen equipment, notes, location), collapsible meal cards, nutrition per serving and per day, recipe, Tweak, Cooked it, favourites |
@@ -320,6 +320,33 @@ size (that's what the Snack slot is for).
   appear in a Simple plan.
 - Not yet checked: real recipes from Claude with Simple on (the smoke test uses fixture replies).
 - Smoke checks: the "simple meals" block and a line in "tweak". Screenshots `5d`, `5e`.
+
+## Product categories (built 16 December 2026, issue #20)
+
+The owner asked for category tags (Spices, Canned, Fruit, Veg, Pastry…) to filter and sort the
+Pantry by, not only by where things are kept. Plan and open questions in
+[rsorero/rubadubdub#20](https://github.com/rsorero/rubadubdub/issues/20); nobody had answered them
+when this was built, so it follows the recommendations there:
+
+- **One category per item** (`items.cat`), from a fixed list of 20 plus the household's own
+  (`x:Name`, added with "New category…" in Edit item, the by-hand form or the barcode sheet). Data
+  details in `docs/data-model.md`.
+- **Pantry:** a toggle *Where it's kept* / *Category* (remembered per device in `pm-pgroup`, starts on
+  *Where it's kept*) and a *Filter* button with a count. It opens a "Sort and filter" sheet: sort each
+  group by Name, Use first (expiry, soonest first) or Recently bought (`pm-psort`), a multi-select
+  category filter (including "Not sorted") and a multi-select shop filter (this replaces the old
+  single-choice store pills, `#pfilt`). What's on shows as removable chips under the bar (`#pact`).
+  Filters themselves aren't remembered. Each row's small text names the other grouping
+  ("Cupboard · …" in the category view, "Herbs and spices · …" in the place view).
+- **Sorting existing items:** while any item has no category, the category view starts with "N items
+  have no category yet" and a *Sort into categories* button (also in the filter sheet), see
+  `sortCats()`.
+- **Not done yet (from the issue's "later"):** the shopping list sorted by category within a shop,
+  History summaries by category, and categories in the meal prompts. The lookup task doesn't set
+  categories.
+- Not yet checked: real categories from Claude (the smoke test uses fixture replies, `cats.json`).
+- Smoke checks: "categories", "sort and filter", "category on an item", and lines in product photos,
+  receipts and by hand. Screenshots `10a`–`10g`.
 
 ## Barcode then photo (fixed 27 November 2026, artifact version 19)
 

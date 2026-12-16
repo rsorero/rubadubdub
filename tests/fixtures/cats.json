@@ -1,0 +1,36 @@
+{
+  "items": [
+    {
+      "id": "i-basmati",
+      "cat": "grains"
+    },
+    {
+      "id": "i-sea-bream",
+      "cat": "fish"
+    },
+    {
+      "id": "i-chopped-tomatoes",
+      "cat": "canned"
+    },
+    {
+      "id": "i-tangerines",
+      "cat": "fruit"
+    },
+    {
+      "id": "i-mistura-intenso",
+      "cat": "x:Coffee"
+    },
+    {
+      "id": "i-gazpacho",
+      "cat": "soups"
+    },
+    {
+      "id": "i-not-an-item",
+      "cat": "veg"
+    },
+    {
+      "id": "i-fussion-bonbon",
+      "cat": "snacks"
+    }
+  ]
+}

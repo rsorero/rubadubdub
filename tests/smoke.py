@@ -29,7 +29,7 @@ threading.Thread(target=SERVER.serve_forever, daemon=True).start()
 URL = f"http://127.0.0.1:{SERVER.server_address[1]}/index.html"
 
 STATE = json.loads((FIX / "state.json").read_text())
-REPLIES = {k: json.loads((FIX / f"{k}.json").read_text()) for k in ("plan", "options", "tweak", "products", "receipt", "expiry")}
+REPLIES = {k: json.loads((FIX / f"{k}.json").read_text()) for k in ("plan", "options", "tweak", "products", "receipt", "expiry", "cats")}
 TODAY = datetime.date.today()
 OPT_BEST = next(m["title"] for m in REPLIES["options"]["meals"] if m["rank"] == 1)
 
@@ -53,6 +53,7 @@ window.claude = { use: async (name) => {
     await new Promise(r => setTimeout(r, 100));
     const key = prompt.includes('CHANGE MEAL') ? 'tweak'
               : prompt.includes('Find its expiry date only') ? 'expiry'
+              : prompt.includes('Sort these household pantry items') ? 'cats'
               : prompt.includes('Read this supermarket receipt') ? 'receipt'
               : prompt.includes('grocery products I bought') ? 'products'
               : prompt.includes('different options for one') ? 'options' : 'plan';
@@ -117,7 +118,7 @@ async def main():
         await load("#pantry")
         rows = await page.locator("#plist .row").count()
         check(rows >= 50, f"pantry lists items ({rows})")
-        check(await page.locator("#pfilt button").count() >= 2, "store filter shows")
+        check(await page.is_visible("#pgrp") and await page.is_visible("#pfbtn"), "group toggle and filter button show")
         await page.screenshot(path=str(OUT / "1-pantry.png"))
 
         print("item details")
@@ -175,6 +176,7 @@ async def main():
         tuna = next(i for i in s["items"].values() if "tuna" in i["name"].lower())
         check(tuna.get("expirationDate") == "2027-11-03" and tuna.get("expirationSource") == "ocr" and tuna.get("expirationAlt") == ["2027-03-11"], "photo item saved with its expiry, marked as read from the photo")
         check(any(i.get("expirationDate") == "2027-03-15" for i in s["items"].values()), "second photo item has its expiry")
+        check(tuna.get("cat") == "canned", "photo item gets the category Claude read")
 
         print("photo of a product just added by barcode")
         await page.evaluate("""t => { const s = JSON.parse(localStorage.getItem('pm-local'));
@@ -323,6 +325,8 @@ async def main():
         hm = s["items"]["i-hand-milk"]
         check(ls[1]["itemId"] == "i-hand-milk" and hm["name"] == "Whole milk" and hm["unit"] == "pc" and hm["qty"] == 1 and "provisional" not in hm and hm.get("price") == 0.95,
               f"the receipt replaces the hand-added amount, unit and name ({hm.get('name')}, {hm.get('qty')} {hm.get('unit')})")
+        check(hm.get("cat") == "dairy", "receipt line's category goes on an item that had none")
+        check("cat: what the product is" in (await page.evaluate("window.__prompts.filter(p => p.includes('supermarket receipt')).pop()")), "receipt prompt asks for the category")
         check((hm.get("receipt") or {}).get("line") == 1 and (s["lookups"].get("i-hand-milk") or {}).get("name") == "Whole milk", "corrected item links to its receipt and is looked up again under its real name")
         await page.evaluate("() => { const s = JSON.parse(localStorage.getItem('pm-local')); for (const k of ['t-corner', 't-late']) delete s.shopping[k]; localStorage.setItem('pm-local', JSON.stringify(s)); }")
 
@@ -437,6 +441,7 @@ async def main():
         await load("#add")
         check(await page.evaluate("document.querySelectorAll('datalist, input[list]').length") == 0, "no plain shop dropdowns left")
         await page.fill("#mn", "Test kefir")
+        check(await page.input_value("#mc") == "dairy", "by hand form fills in a category guessed from the name")
         await page.fill("#mx", soon)
         await page.click("#msh [data-shopnew]")
         await page.fill("#mshi", "Farm shop")
@@ -446,6 +451,7 @@ async def main():
         await page.wait_for_timeout(300)
         kef = next((i for i in (await state())["items"].values() if i["name"] == "Test kefir"), {})
         check(kef.get("expirationDate") == soon and kef.get("expirationSource") == "manual", "by hand add keeps the expiry")
+        check(kef.get("cat") == "dairy", "by hand add guesses the category from the name")
         pv = kef.get("provisional") or {}
         check(pv.get("how") == "hand" and pv.get("made") is True and pv.get("qty") == 1 and pv.get("date") == TODAY.isoformat(), "by hand add is remembered as provisional until a receipt confirms it")
         check((kef.get("stores") or [{}])[0].get("name") == "Farm shop", "by hand add records a new shop from the chips")
@@ -1071,6 +1077,97 @@ async def main():
         g = (await state())["items"]["i-gyoza"]
         check(g["unit"] == "pack" and "packs" not in g and abs(g["qty"] - (12/14 + 2)) < 0.01 and g["price"] == 2.4, "counting can be turned off: back to whole packs")
         await page.click("#dclose")
+
+        print("categories")
+        await page.evaluate("""d => { const s = JSON.parse(localStorage.getItem('pm-local'));
+          s.items['i-garlic'].expirationDate = d; localStorage.setItem('pm-local', JSON.stringify(s)); }""", (TODAY + datetime.timedelta(days=30)).isoformat())
+        await page.evaluate("localStorage.removeItem('pm-pgroup'); localStorage.removeItem('pm-psort')")
+        await load("#pantry")
+        check(await page.inner_text("#pgrp button.on") == "Where it’s kept", "pantry groups by where things are kept at first")
+        check("Herbs and spices" in await page.inner_text('#plist .row[data-id="i-parsley"] .meta'), "a row shows its category when grouped by place")
+        check(not await page.is_visible("#pcnote"), "no sorting note in the place view")
+        await page.click("#pgrp [data-g=cat]")
+        check(await page.locator('#plist .grp[data-g="herbs"] .row[data-id="i-parsley"]').count() == 1, "category view groups items by category")
+        check(await page.locator('#plist .grp[data-g="x:Coffee"] .row[data-id="i-coffee-capsules"]').count() == 1, "the household's own category is a group")
+        check("Fridge" in await page.inner_text('#plist .row[data-id="i-sea-bream"] .meta'), "a row shows where it's kept when grouped by category")
+        un = sum(1 for i in (await state())["items"].values() if not i.get("cat"))
+        check(await page.is_visible("#pcnote") and f"{un} items have no category yet" in await page.inner_text("#pcnote"), f"category view offers to sort the items without one ({un})")
+        await page.screenshot(path=str(OUT / "10a-categories.png"))
+        await load("#pantry")
+        check(await page.inner_text("#pgrp button.on") == "Category", "the chosen grouping is remembered")
+        await page.click("#pcsort")
+        await page.wait_for_timeout(800)
+        check(await page.locator("#sheet .csr").count() == un, "sorting lists every item without a category")
+        cs = lambda i: page.locator(f'#sheet .csr[data-id="{i}"] select').input_value()
+        check(await cs("i-basmati") == "grains" and await cs("i-mistura-intenso") == "x:Coffee", "Claude's categories are filled in, own categories included")
+        check(await cs("i-gazpacho") == "" and await cs("i-garlic") == "veg", "an unknown category is dropped; items Claude skipped get a guess from the name")
+        pr = await page.evaluate("window.__prompts.filter(p => p.includes('Sort these household pantry items')).pop()")
+        check("x:Coffee: Coffee" in pr and "i-basmati | Basmati rice | Cupboard" in pr and "i-parsley |" not in pr, "the sorting prompt lists the categories and only unsorted items")
+        await page.screenshot(path=str(OUT / "10b-sort-review.png"))
+        await page.select_option('#sheet .csr[data-id="i-gazpacho"] select', "other")
+        await page.click("#csok")
+        await page.wait_for_timeout(300)
+        s = await state()
+        check(s["items"]["i-basmati"].get("cat") == "grains" and s["items"]["i-gazpacho"].get("cat") == "other" and s["items"]["i-garlic"].get("cat") == "veg"
+              and s["items"]["i-parsley"].get("cat") == "herbs", "saving the review sets the categories")
+        check("sorted" in await page.inner_text("#toast"), "sorting says how many were sorted")
+        left = sum(1 for i in s["items"].values() if not i.get("cat"))
+        check((left == 0) == (not await page.is_visible("#pcnote")), f"the sorting note goes once everything has a category ({left} left)")
+
+        print("sort and filter")
+        await page.click("#pfbtn")
+        check("Sort and filter" in await page.inner_text("#sheet"), "Filter opens the sort and filter sheet")
+        check(await page.locator("#pfst button").count() >= 3, "shop filter is in the sheet")
+        await page.click('#pfc [data-fc="veg"]')
+        await page.click('#pfc [data-fc="fruit"]')
+        await page.click('#pfs [data-sort="soon"]')
+        await page.wait_for_timeout(150)
+        await page.screenshot(path=str(OUT / "10c-filter-sheet.png"))
+        await page.click("#pfok")
+        vis = await page.evaluate("[...document.querySelectorAll('#plist .row')].map(r => r.dataset.id)")
+        cats = {s["items"][i].get("cat") for i in vis}
+        check(vis and cats <= {"veg", "fruit"}, f"category filter shows only those categories {cats}")
+        check("2" in await page.inner_text("#pfbtn"), "Filter button counts the filters that are on")
+        acts = await page.inner_text("#pact")
+        check("Veg" in acts and "Fruit" in acts and "Use first" in acts, "the filters and sort that are on show as chips")
+        veg = await page.evaluate("[...document.querySelectorAll('#plist .grp[data-g=veg] .row')].map(r => r.dataset.id)")
+        check(veg[:1] == ["i-garlic"], f"Use first puts the dated item first ({veg[:2]})")
+        await page.screenshot(path=str(OUT / "10d-filtered.png"))
+        await page.click('#pact [data-rm="c"][data-v="fruit"]')
+        cats = {s["items"][i].get("cat") for i in await page.evaluate("[...document.querySelectorAll('#plist .row')].map(r => r.dataset.id)")}
+        check(cats == {"veg"}, "removing a chip removes that filter")
+        await page.click("#pact [data-clr]")
+        check(not await page.is_visible("#pact") and await page.locator("#plist .row").count() >= 50, "Clear all shows everything again")
+        veg = await page.evaluate("[...document.querySelectorAll('#plist .grp[data-g=veg] .row')].map(r => r.dataset.id)")
+        check(veg[:1] != ["i-garlic"], "sorting by name again")
+        await page.set_viewport_size({"width": 320, "height": 700})
+        await page.screenshot(path=str(OUT / "10e-categories-320.png"))
+        await page.set_viewport_size({"width": 390, "height": 844})
+        await page.emulate_media(color_scheme="dark")
+        await page.click("#pfbtn")
+        await page.click('#pfc [data-fc="herbs"]')
+        await page.screenshot(path=str(OUT / "10f-filter-dark.png"))
+        await page.click("#pfclr")
+        await page.click("#pfok")
+        await page.emulate_media(color_scheme="light")
+
+        print("category on an item")
+        await page.click('.row[data-id="i-gazpacho"] .nm')
+        await page.wait_for_timeout(200)
+        check("Other" in await page.inner_text("#sheet .mut"), "item page shows its category")
+        await page.click("#dedit")
+        check(await page.input_value("#ec") == "other", "Edit item shows the category")
+        await page.select_option("#ec", "+")
+        await page.fill("#ecn", "Soups")
+        await page.screenshot(path=str(OUT / "10g-edit-category.png"))
+        await page.click("#esave")
+        await page.wait_for_timeout(300)
+        s = await state()
+        check(s["items"]["i-gazpacho"].get("cat") == "x:Soups", "a new category of the household's own is saved")
+        check(any(e.get("itemId") == "i-gazpacho" and "category Soups" in (e.get("note") or "") for e in s["history"].values()), "the category change is in History")
+        await page.click("#dclose")
+        check(await page.locator('#plist .grp[data-g="x:Soups"] .row[data-id="i-gazpacho"]').count() == 1, "the new category is a group")
+        await page.evaluate("localStorage.removeItem('pm-pgroup')")
 
         print("connection indicator")
         # a second page with a simulated shared db whose snapshots the test sends by hand
