@@ -179,7 +179,7 @@ details.opts .g3:first-of-type label.f{margin-top:4px}
 .rl .top{display:flex;gap:8px;align-items:center}
 .rl .top input[type=text]{flex:1}
 .rl .pr{white-space:nowrap;font-variant-numeric:tabular-nums;font-weight:700;flex:none}
-.rl .bot{display:grid;grid-template-columns:70px 80px minmax(0,1fr) minmax(0,1.4fr);gap:6px;margin-top:6px;padding-left:32px}
+.rl .bot{display:grid;grid-template-columns:70px 80px minmax(0,1fr) minmax(0,1fr) minmax(0,1.4fr);gap:6px;margin-top:6px;padding-left:32px}
 .rl small{display:block;padding-left:32px;color:var(--mut);font-size:13px;margin-top:4px}
 .rl.off .top input[type=text],.rl.off .bot{opacity:.45}
 .rl .prov{display:flex;min-height:40px;padding-left:32px;margin-top:4px;font-size:14px;font-weight:600;gap:8px}
@@ -216,6 +216,24 @@ details.opts .g3:first-of-type label.f{margin-top:4px}
 .filt{display:flex;gap:6px;overflow-x:auto;padding:10px 0 2px;scrollbar-width:none}
 .filt button{flex:none;min-height:38px;padding:0 14px;border-radius:999px;border:1.5px solid var(--line);background:var(--bg);font-weight:500;font-size:14px}
 .filt button.on{background:var(--leaf2);border-color:var(--leaf2);color:var(--bg);font-weight:700}
+/* Pantry: group toggle, Filter button, the filters that are on, and the "no category yet" note */
+.pbar{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:10px 0 2px}
+.pgrp{display:flex;background:var(--card);border-radius:999px;padding:3px;gap:2px}
+.pgrp button{min-height:36px;padding:0 14px;border-radius:999px;background:none;font-weight:500;font-size:14px;color:var(--mut);white-space:nowrap}
+.pgrp button.on{background:var(--bg);color:var(--ink);font-weight:700;box-shadow:var(--sh)}
+.pfb{flex:none;min-height:40px;padding:0 14px;border-radius:999px;border:1.5px solid var(--line);background:var(--bg);font-weight:500;font-size:14px;display:inline-flex;align-items:center;gap:6px}
+.pfb b{background:var(--leaf2);color:var(--bg);border-radius:999px;min-width:20px;height:20px;font-size:12px;line-height:20px;text-align:center;padding:0 6px}
+.pact{display:flex;flex-wrap:wrap;gap:6px;padding:8px 0 0}
+.pact button{min-height:36px;padding:0 6px 0 12px;border-radius:999px;background:var(--leafT);color:var(--leaf2);font-weight:600;font-size:14px;display:inline-flex;align-items:center;gap:4px}
+.pact button span{font-size:18px;width:24px;line-height:1}
+.pact .lnk{background:none;padding:0 6px;color:var(--mut);font-weight:500}
+.catnote{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between;background:var(--card);border-radius:20px;padding:10px 10px 10px 16px;margin:12px 0 0;font-size:14px}
+.catnote button{min-height:40px}
+.chips.multi button.on:not([data-fc=""]):not([data-fs=""])::before{content:"";display:inline-block;width:5px;height:10px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);margin:-4px 9px 0 1px}
+.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.csr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.csr label{line-height:1.3}.csr small{display:block;color:var(--mut);font-size:13px}
+@media(max-width:360px){.pgrp button{padding:0 10px}.pfb{padding:0 12px}}
 .ns{display:inline-grid;place-items:center;min-width:19px;height:19px;border-radius:5px;color:#fff;font-size:12px;font-weight:700;font-style:normal;margin-right:5px}
 .ns-A{background:#038141}.ns-B{background:#6aa42a}.ns-C{background:#e6b800;color:#15201a}.ns-D{background:#ee8100}.ns-E{background:#e63e11}
 .nsbig{display:inline-flex;gap:3px;align-items:center;margin:6px 0}.nsbig span{width:28px;height:32px;display:grid;place-items:center;border-radius:7px;font-weight:700;color:#fff;opacity:.25}.nsbig span.on{opacity:1;transform:scale(1.15)}
@@ -389,6 +407,7 @@ details.hsum[open]>summary::after{content:"Hide"}
  details.opts .g3:first-of-type>div:last-child{grid-column:1/-1}
  .sheet>div::before{content:"";display:block;width:40px;height:5px;border-radius:3px;background:var(--line);margin:-8px auto 14px}
  .rl .bot{grid-template-columns:minmax(0,1fr) minmax(0,1fr);padding-left:0}
+ .rl .bot>[data-f=match]{grid-column:1/-1}
  .rl small{padding-left:0}
  .rl .prov{padding-left:0}
  .rx{padding-left:0}
@@ -415,7 +434,8 @@ details.hsum[open]>summary::after{content:"Hide"}
 
   <section id="v-pantry">
     <input class="search" id="pq" type="search" placeholder="Find in pantry" autocomplete="off" aria-label="Find in pantry">
-    <div class="filt" id="pfilt" aria-label="Filter by store"></div>
+    <div class="pbar"><div class="pgrp" id="pgrp" role="group" aria-label="Group by"><button type="button" data-g="loc">Where it’s kept</button><button type="button" data-g="cat">Category</button></div><button type="button" class="pfb" id="pfbtn" aria-haspopup="dialog">Filter</button></div>
+    <div class="pact" id="pact" hidden></div>
     <div id="plist"></div>
   </section>
 
@@ -463,6 +483,7 @@ details.hsum[open]>summary::after{content:"Hide"}
         <div><label class="f" for="mu">Unit</label><select id="mu"></select></div>
         <div><label class="f" for="ml">Where</label><select id="ml"></select></div>
       </div>
+      <label class="f" for="mc">Category</label><div id="mcw"></div>
       <label class="f">Bought at</label><div id="mshw"></div>
       <label class="f" for="mx">Expiry date (optional)</label><div class="expf" id="mxf"><input type="date" id="mx" data-x="d"><label class="chk"><input type="checkbox" data-x="m"> Month only</label></div>
       <p class="mut" id="mhint">&nbsp;</p>
@@ -554,6 +575,58 @@ details.hsum[open]>summary::after{content:"Hide"}
 {
 const LOCS=[['produce','Fruit & veg','#3a9d5d'],['fridge','Fridge','#3b82c4'],['freezer','Freezer','#86bde3'],['pantry','Cupboard','#c8932a'],['drinks','Drinks','#d0553f'],['household','Household','#8a968f']];
 const LOCN=Object.fromEntries(LOCS.map(l=>[l[0],l[1]]));
+/* ---------- categories ----------
+   What a product is (items.cat), apart from where it's kept (items.loc): one per item. A fixed list,
+   plus the household's own, stored on the item as "x:" + its name. Items without one are "Not sorted". */
+const CATS=[['fruit','Fruit','#e8a13a'],['veg','Veg','#3a9d5d'],['herbs','Herbs and spices','#7a9a2e'],['meat','Meat','#c0453a'],['fish','Fish and seafood','#3b82c4'],
+  ['dairy','Dairy and eggs','#86bde3'],['bread','Bread and pastry','#c8932a'],['grains','Pasta, rice and grains','#d9b65c'],['canned','Canned and jarred','#a0705a'],
+  ['sauces','Sauces, oils and condiments','#d0553f'],['baking','Baking','#b78bd0'],['breakfast','Breakfast and cereal','#e0b23a'],['snacks','Snacks and sweets','#d46a9a'],
+  ['frozen','Frozen meals','#5fb0c9'],['drinks','Drinks','#2f9a9a'],['cleaning','Cleaning','#6b8fb0'],['laundry','Laundry','#8a7fc0'],['care','Personal care','#c07aa8'],
+  ['paper','Paper and wraps','#a8a29a'],['other','Other','#8a968f']];
+const CATN=Object.fromEntries(CATS.map(c=>[c[0],c[1]]));
+const isCat=k=>typeof k==='string'&&(!!CATN[k]||/^x:\S/.test(k));
+const catOf=i=>i&&isCat(i.cat)?i.cat:'';
+const catLabel=k=>CATN[k]||(isCat(k)?k.slice(2):'Not sorted');
+const catCol=k=>(CATS.find(c=>c[0]===k)||[])[2]||(isCat(k)?'#9a8f6a':'var(--line)');
+// the household's own categories, from the items that use them
+const ownCats=()=>[...new Set(Object.values(S.items).map(i=>i&&i.cat).filter(k=>isCat(k)&&!CATN[k]))].sort((a,b)=>a.localeCompare(b));
+const catKeys=()=>[...CATS.map(c=>c[0]),...ownCats()];
+// a typed category: one of the list when the name matches, else the household's own
+function catFromText(v){v=String(v||'').trim().slice(0,40);if(!v)return'';const n=norm(v);const k=catKeys().find(k=>norm(catLabel(k))===n||k===n);return k||'x:'+v}
+// a first guess from an English product name, for items added without Claude; '' when unsure
+const CATRX=[['paper',/\b(baking paper|kitchen (paper|roll)|toilet (paper|roll)|tissues?|napkins?|(alu(minium)?|tin) ?foil|cling ?film|bin bags?|sandwich bags?|freezer bags?)\b/],
+  ['laundry',/\b(laundry|fabric softener|washing (powder|liquid)|stain remover)\b/],
+  ['cleaning',/\b(bleach|cleaner|dishwasher|washing.up|dish soap|sponges?|scourers?|disinfectant|degreaser|bin liners?)\b/],
+  ['care',/\b(shampoo|conditioner|shower gel|soap|toothpaste|toothbrush(es)?|deodorant|razors?|shaving|lotion|sunscreen|cotton (pads|buds)|wipes|nappies|diapers|mouthwash|hand cream)\b/],
+  ['frozen',/\b(frozen|ice ?cream|fish fingers|nuggets)\b/],
+  ['canned',/\b(tins?|tinned|canned|jarred|chopped tomatoes|chickpeas|kidney beans|baked beans|tuna|sardines|olives|pickles?|gherkins|sweetcorn)\b/],
+  ['drinks',/\b(water|juices?|cola|coca.?cola|soda|beers?|wines?|coffee|teas?|lemonade|kombucha|(oat|almond|soy|rice) drink)\b/],
+  ['baking',/\b(flour|yeast|baking (powder|soda)|bicarbonate|sugar|icing|cocoa powder|vanilla|chocolate chips|cornflour|gelatine)\b/],
+  ['bread',/\b(bread|croissants?|baguettes?|rolls|pastry|pastries|brioche|tortillas?|wraps|pittas?|bagels?|muffins?|pizza dough|toast)\b/],
+  ['breakfast',/\b(cereals?|muesli|granola|porridge|corn ?flakes|jam|marmalade)\b/],
+  ['dairy',/\b(milk|yogh?urts?|cream(?! crackers)|cheeses?|butter|mozzarella|eggs?|kefir|philadelphia|skyr|custard|mousse|quark|ricotta|mascarpone|parmesan)\b/],
+  ['sauces',/\b(sauces?|ketchup|mayo(nnaise)?|mustard|oils?|vinegar|dressing|pesto|tomato (paste|puree)|stock)\b/],
+  ['herbs',/\b(salt|black pepper|peppercorns|spices?|cumin|cinnamon|paprika|oregano|garam masala|curry powder|turmeric|nutmeg|thyme|rosemary|bay leaves|chilli flakes|coriander|parsley|basil|dill|mint|herbs?|seasoning)\b/],
+  ['grains',/\b(rice|pasta|spaghetti|penne|pappardelle|fusilli|macaroni|noodles|couscous|quinoa|lentils|bulgur|lasagne|tagliatelle|gnocchi|oats)\b/],
+  ['meat',/\b(chicken|beef|pork|lamb|turkey|ham|bacon|sausages?|burgers?|mince|chorizo|salami|steaks?|meatballs|duck|tenderloins?)\b/],
+  ['fish',/\b(fish|salmon|cod|hake|sea ?bream|sea ?bass|prawns?|shrimps?|squid|octopus|mussels|clams|trout|monkfish)\b/],
+  ['snacks',/\b(crisps|chips|popcorn|gummies|sweets|candy|chocolates?|biscuits?|digestives?|cookies|crackers|nuts|cashews?|peanuts?|almonds|pistachios?|bonbons?|cakes?)\b/],
+  ['fruit',/\b(apples?|bananas?|oranges?|tangerines?|mandarins?|clementines?|lemons?|limes?|pears?|grapes|strawberries|berries|blueberries|raspberries|melons?|watermelons?|pineapples?|mangoe?s?|kiwis?|peach(es)?|plums?|cherries|avocados?|figs?|apricots?|nectarines?)\b/],
+  ['veg',/\b(potato(es)?|tomato(es)?|onions?|garlic|carrots?|spinach|lettuce|cauliflower|broccoli|cabbage|courgettes?|zucchini|aubergines?|cucumbers?|peppers?|leeks?|celery|mushrooms?|green beans|peas|kale|rocket|salad|pumpkin|asparagus|beetroot|squash)\b/]];
+function catGuess(name){const n=norm(name);if(!n)return'';for(const [k,rx] of CATRX)if(rx.test(n))return k;return''}
+// a category menu: the list, the household's own, and (with add) "New category…" with a text box after it
+function catSel(id,cur,o={}){
+  const own=ownCats();if(isCat(cur)&&!CATN[cur]&&!own.includes(cur))own.push(cur);
+  const op=(k,l)=>'<option value="'+esc(k)+'"'+(k===(cur||'')?' selected':'')+'>'+esc(l)+'</option>';
+  return'<select id="'+id+'" data-cat'+(o.f?' data-f="'+o.f+'"':'')+' aria-label="'+esc(o.label||'Category')+'">'+op('',o.none||'Not sorted')
+    +'<optgroup label="Food and drink">'+CATS.slice(0,15).map(c=>op(c[0],c[1])).join('')+'</optgroup>'
+    +'<optgroup label="Household">'+CATS.slice(15,19).map(c=>op(c[0],c[1])).join('')+'</optgroup>'
+    +(own.length?'<optgroup label="Your categories">'+own.map(k=>op(k,catLabel(k))).join('')+'</optgroup>':'')+op('other','Other')
+    +(o.add?'<option value="+">New category…</option>':'')+'</select>'
+    +(o.add?'<input id="'+id+'n" placeholder="Category name" maxlength="40" autocomplete="off" aria-label="New category name" hidden style="margin-top:6px">':'');
+}
+function wireCatSel(root,id){const s=root.querySelector('#'+id),n=root.querySelector('#'+id+'n');if(!s||!n)return;s.addEventListener('change',()=>{n.hidden=s.value!=='+';if(!n.hidden)n.focus()})}
+function catRead(root,id){const s=root.querySelector('#'+id);if(!s)return'';if(s.value==='+')return catFromText((root.querySelector('#'+id+'n')||{}).value);return isCat(s.value)?s.value:''}
 const UNITS=['pc','pack','kg','g','L','ml'];
 const STEP={pc:1,pack:1,kg:0.1,g:50,L:0.25,ml:100};
 // amounts convert within weight (g, kg) and volume (ml, L); pc and pack only to themselves
@@ -982,6 +1055,7 @@ function render(){
   renderPantry();renderList();renderReceipts();renderPlans();drawSaveBar();if(cur==='history')renderHistory();
   if(typeof drawKit==='function')drawKit();
   if(typeof drawMShop==='function')drawMShop();
+  if(typeof drawMCat==='function')drawMCat();
   const ae=document.activeElement;
   if(openId&&sheetMode==='item'&&!$('#sheet').hidden&&!(ae&&$('#sheet').contains(ae)&&ae.matches('input,textarea')))drawItem();
 }
@@ -989,7 +1063,7 @@ function rowHTML(i){
   const pd=PEND[i.id];
   const low=+i.qty>0&&+i.low>0&&isLow(i),listed=onList(i);
   const inf=S.info[i.id],ms=mainStore(i),ex=+i.qty>0?expState(i):null;
-  const meta=[pd?'<em class="pendtag">Was '+fq(pd.from)+' '+esc(i.unit)+'</em>':'',ex&&ex.cls!=='ok'?'<em class="exptag '+ex.cls+'">'+esc(ex.short)+'</em>':'',low?'<em class="lowtag">Running low</em>':'',(inf&&inf.nutriscore?nsBadge(inf.nutriscore):'')+(ms?esc(ms.name):''),isPk(i)&&+i.qty>0?fpk(packsLeft(i)):'',i.price?eur(i.price)+'/'+esc(perU(i)):'',listed?'on list':''].filter(Boolean).join(' · ');
+  const meta=[pd?'<em class="pendtag">Was '+fq(pd.from)+' '+esc(i.unit)+'</em>':'',ex&&ex.cls!=='ok'?'<em class="exptag '+ex.cls+'">'+esc(ex.short)+'</em>':'',low?'<em class="lowtag">Running low</em>':'',pGroup==='cat'?esc(LOCN[locOf(i)]):catOf(i)?esc(catLabel(catOf(i))):'',(inf&&inf.nutriscore?nsBadge(inf.nutriscore):'')+(ms?esc(ms.name):''),isPk(i)&&+i.qty>0?fpk(packsLeft(i)):'',i.price?eur(i.price)+'/'+esc(perU(i)):'',listed?'on list':''].filter(Boolean).join(' · ');
   return '<div class="row'+(+i.qty>0?'':' out')+(pd?' pend':'')+'" data-id="'+esc(i.id)+'">'
    +'<button type="button" class="nm" data-a="edit">'+esc(i.name)+'</button>'
    +'<span class="meta" data-a="edit">'+meta+'</span>'
@@ -997,29 +1071,121 @@ function rowHTML(i){
    +(+i.qty>0?'<button type="button" class="x" data-a="empty">Empty</button>':'<button type="button" class="x" data-a="list"'+(listed?' disabled':'')+'>'+(listed?'Listed':'+ List')+'</button>')
    +'</div></div>';
 }
+// Pantry view: grouped by where things are kept or by category (remembered on this device),
+// filtered by any number of categories and shops, sorted within each group
+let pGroup=pref('pgroup')==='cat'?'cat':'loc',pSort=['soon','recent'].includes(pref('psort'))?pref('psort'):'name';
+const catF=new Set(),storeF=new Set();
+const SORTS=[['name','Name'],['soon','Use first'],['recent','Recently bought']];
+const PSORT={name:byName,
+  soon:(a,b)=>{const x=expState(a),y=expState(b);return(x?x.n:1e9)-(y?y.n:1e9)||byName(a,b)},
+  recent:(a,b)=>String(b.bought||b.added||'').localeCompare(String(a.bought||a.added||''))||byName(a,b)};
+const pfOn=()=>catF.size+storeF.size;
 function renderPantry(){
   const q=norm($('#pq').value),all=items().map(effI);
-  const sl=allStores();if(storeF&&storeF!=='-'&&!sl.includes(storeF))storeF='';
-  const noStore=all.some(i=>!storesOf(i).length);
-  $('#pfilt').hidden=!sl.length;
-  $('#pfilt').innerHTML=sl.length?[['','All'],...sl.map(n=>[n,n]),...(noStore?[['-','Store not recorded']]:[])].map(([v,l])=>'<button type="button" data-st="'+esc(v)+'"'+(v===storeF?' class="on"':'')+'>'+esc(l)+'</button>').join(''):'';
-  const vis=all.filter(i=>(!q||[i.name,...(i.aliases||[])].some(h=>norm(h).includes(q)))&&(!storeF||(storeF==='-'?!storesOf(i).length:storesOf(i).some(s=>s.name===storeF))));
+  const sl=allStores();for(const v of [...storeF])if(v!=='-'&&!sl.includes(v))storeF.delete(v);
+  const ck=new Set(catKeys());for(const v of [...catF])if(v!=='-'&&!ck.has(v))catF.delete(v);
+  for(const b of $('#pgrp').children){const on=b.dataset.g===pGroup;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)}
+  $('#pfbtn').innerHTML='Filter'+(pfOn()?'<b>'+pfOn()+'</b>':'');
+  const act=[...[...catF].map(k=>['c',k,k==='-'?'Not sorted':catLabel(k)]),...[...storeF].map(v=>['s',v,v==='-'?'Shop not recorded':v]),...(pSort!=='name'?[['o','',SORTS.find(x=>x[0]===pSort)[1]]]:[])];
+  $('#pact').hidden=!act.length;
+  $('#pact').innerHTML=act.map(([t,v,l])=>'<button type="button" data-rm="'+t+'" data-v="'+esc(v)+'" aria-label="Remove '+esc(l)+'">'+esc(l)+'<span aria-hidden="true">×</span></button>').join('')+(act.length>1?'<button type="button" class="lnk" data-clr>Clear all</button>':'');
+  const vis=all.filter(i=>(!q||[i.name,...(i.aliases||[])].some(h=>norm(h).includes(q)))
+    &&(!storeF.size||(storeF.has('-')&&!storesOf(i).length)||storesOf(i).some(s=>storeF.has(s.name)))
+    &&(!catF.size||catF.has(catOf(i)||'-')));
+  const by=PSORT[pSort];
   let h='';
   if(!all.length)h='<div class="empty">'+(online&&loaded.size<Object.keys(S).length?'Loading your pantry…':'Nothing here yet. <a href="#add">Scan a receipt or add items</a> to get started.')+'</div>';
-  else if(!vis.length)h='<div class="empty">No items match “'+esc($('#pq').value)+'”.</div>';
+  else if(!vis.length)h='<div class="empty">'+(q?'No items match “'+esc($('#pq').value)+'”'+(pfOn()?' with these filters':'')+'.':'Nothing matches these filters.')+'</div>';
+  const unsorted=all.filter(i=>!catOf(i)).length;
+  if(pGroup==='cat'&&unsorted&&all.length)h='<div class="catnote" id="pcnote"><span>'+unsorted+(unsorted===1?' item has':' items have')+' no category yet.</span><button type="button" class="ghost" id="pcsort">Sort into categories</button></div>'+h;
   const soon=vis.filter(i=>+i.qty>0&&expState(i)&&expState(i).cls!=='ok').sort((a,b)=>expState(a).n-expState(b).n);
   if(soon.length)h+='<section class="grp" id="psoon"><h3><span><i class="dot" style="background:var(--tom)"></i>Use soon</span><span>'+soon.length+'</span></h3>'+soon.map(rowHTML).join('')+'</section>';
-  for(const [k,label,col] of LOCS){
-    const g=vis.filter(i=>+i.qty>0&&locOf(i)===k).sort(byName);if(!g.length)continue;
-    h+='<section class="grp"><h3><span><i class="dot" style="background:'+col+'"></i>'+label+'</span><span>'+g.length+'</span></h3>'+g.map(rowHTML).join('')+'</section>';
+  const groups=pGroup==='cat'?[...catKeys().map(k=>[k,catLabel(k),catCol(k)]),['-','Not sorted','var(--line)']]:LOCS;
+  const keyOf=pGroup==='cat'?i=>catOf(i)||'-':locOf;
+  for(const [k,label,col] of groups){
+    const g=vis.filter(i=>+i.qty>0&&keyOf(i)===k).sort(by);if(!g.length)continue;
+    h+='<section class="grp" data-g="'+esc(k)+'"><h3><span><i class="dot" style="background:'+col+'"></i>'+esc(label)+'</span><span>'+g.length+'</span></h3>'+g.map(rowHTML).join('')+'</section>';
   }
-  const out=vis.filter(i=>!(+i.qty>0)).sort(byName);
+  const out=vis.filter(i=>!(+i.qty>0)).sort(by);
   if(out.length)h+='<details class="grp" data-key="out"'+(q?' open':'')+'><summary><span><i class="dot" style="background:var(--line)"></i>Used up · '+out.length+'</span></summary>'+out.map(rowHTML).join('')+'</details>';
   keepOpen($('#plist'),h);
+  if(sheetMode==='pfilt'&&!$('#sheet').hidden)drawPFilter();
 }
-let storeF='';
 $('#pq').addEventListener('input',renderPantry);
-$('#pfilt').addEventListener('click',e=>{const b=e.target.closest('[data-st]');if(!b)return;storeF=b.dataset.st;renderPantry()});
+$('#pgrp').addEventListener('click',e=>{const b=e.target.closest('[data-g]');if(!b||b.dataset.g===pGroup)return;pGroup=b.dataset.g;pref('pgroup',pGroup);renderPantry()});
+$('#pfbtn').addEventListener('click',openPFilter);
+$('#pact').addEventListener('click',e=>{
+  if(e.target.closest('[data-clr]')){catF.clear();storeF.clear();pSort='name';pref('psort',pSort);renderPantry();return}
+  const b=e.target.closest('[data-rm]');if(!b)return;const t=b.dataset.rm,v=b.dataset.v;
+  if(t==='c')catF.delete(v);else if(t==='s')storeF.delete(v);else{pSort='name';pref('psort',pSort)}
+  renderPantry();const n=$('#pact').querySelector('button');(n||$('#pfbtn')).focus();
+});
+$('#plist').addEventListener('click',e=>{if(e.target.id==='pcsort')sortCats()});
+// the sort and filter sheet: changes show on the Pantry straight away
+function pfChips(attr,list,set){return list.map(([v,l])=>{const on=v===''?!set.size:set.has(v);return'<button type="button" '+attr+'="'+esc(v)+'" aria-pressed="'+on+'"'+(on?' class="on"':'')+'>'+esc(l)+'</button>'}).join('')}
+function pfiltHTML(){
+  const all=items(),sl=allStores(),noSt=all.some(i=>!storesOf(i).length);
+  const used=catKeys().filter(k=>all.some(i=>catOf(i)===k)),un=all.filter(i=>!catOf(i)).length;
+  return'<h2>Sort and filter</h2>'
+   +'<label class="f">Sort each group by</label><div class="chips" id="pfs" role="group" aria-label="Sort">'+SORTS.map(([k,l])=>'<button type="button" data-sort="'+k+'" aria-pressed="'+(pSort===k)+'"'+(pSort===k?' class="on"':'')+'>'+l+'</button>').join('')+'</div>'
+   +'<label class="f">Category</label><div class="chips multi" id="pfc" role="group" aria-label="Category">'+pfChips('data-fc',[['','All'],...used.map(k=>[k,catLabel(k)]),...(un?[['-','Not sorted']]:[])],catF)+'</div>'
+   +(un?'<p class="note">'+un+(un===1?' item has':' items have')+' no category yet. <button type="button" class="lnk" id="pfsort">Sort into categories</button></p>':'')
+   +(sl.length?'<label class="f">Bought at</label><div class="chips multi" id="pfst" role="group" aria-label="Bought at">'+pfChips('data-fs',[['','All'],...sl.map(n=>[n,n]),...(noSt?[['-','Not recorded']]:[])],storeF)+'</div>':'')
+   +'<div class="acts"><button type="button" class="ghost" id="pfclr">Clear all</button><button type="button" class="pri" id="pfok">Done</button></div>';
+}
+function drawPFilter(){const box=$('#sheet').firstElementChild;if(!box)return;const top=box.scrollTop,f=document.activeElement,key=f&&f.closest&&f.closest('#sheet')?[...f.attributes].find(a=>/^data-(sort|fc|fs)$/.test(a.name)):null;
+  box.innerHTML=pfiltHTML();box.scrollTop=top;if(key){const n=box.querySelector('['+key.name+'="'+CSS.escape(key.value)+'"]');n&&n.focus()}}
+function openPFilter(){
+  const s=sheet(pfiltHTML());sheetMode='pfilt';
+  s.firstElementChild.addEventListener('click',e=>{
+    const b=e.target.closest('button');if(!b)return;
+    if(b.id==='pfok'){closeSheet();$('#pfbtn').focus();return}
+    if(b.id==='pfsort'){closeSheet();sortCats();return}
+    if(b.id==='pfclr'){catF.clear();storeF.clear();pSort='name';pref('psort',pSort)}
+    else if(b.dataset.sort){pSort=b.dataset.sort;pref('psort',pSort)}
+    else{const fc=b.hasAttribute('data-fc'),set=fc?catF:storeF,v=fc?b.dataset.fc:b.dataset.fs;if(v==null)return;
+      if(v==='')set.clear();else if(set.has(v))set.delete(v);else set.add(v)}
+    renderPantry();
+  });
+}
+// one Claude call (in batches) suggests a category for every item without one; the user checks them before saving.
+// Without Claude, the names give a first guess.
+async function sortCats(){
+  const todo=items().filter(i=>!catOf(i)).sort(byName);if(!todo.length){toast('Every item has a category.');return}
+  const s=sheet('<h2>Sort into categories</h2><div id="csst"></div><div id="csl"></div>');sheetMode='cats';
+  const got={};let note='Guessed from the names. Pick a category for the rest, and change any that look wrong.';
+  if(SAMPLE){
+    status(s.querySelector('#csst'),'Sorting '+todo.length+' item'+(todo.length>1?'s':'')+'…',true);
+    const keys=catKeys();
+    try{for(let a=0;a<todo.length;a+=80){
+      const part=todo.slice(a,a+80);
+      const prompt=`Sort these household pantry items into categories. Categories (key: name):
+${keys.map(k=>k+': '+catLabel(k)).join('\n')}
+Items (id | name | where it's kept | product name, if known):
+${part.map(i=>i.id+' | '+i.name+' | '+LOCN[locOf(i)]+((S.info[i.id]||{}).fullName?' | '+S.info[i.id].fullName:'')).join('\n')}
+Pick the one category that fits each item best, by what the product is, not where it's kept: frozen peas are veg, ice cream is snacks, frozen meals are ready meals and frozen pizza. Fresh and dried herbs go in herbs. Use other only when nothing fits.
+Reply with JSON only: {"items":[{"id":"","cat":""}]}`;
+      const r=await SAMPLE(prompt,{modelTier:'quick',cache:false});
+      const out=parseJSON(r.text);
+      for(const x of Array.isArray(out.items)?out.items:[])if(x&&S.items[x.id]&&keys.includes(x.cat))got[x.id]=x.cat;
+      if(sheetMode!=='cats'||$('#sheet').hidden)return;
+    }note='Suggested by Claude. Change any that look wrong, then save.'}
+    catch(e){note=aiErr(e)+' These are guesses from the names instead.'}
+  }
+  if(sheetMode!=='cats'||$('#sheet').hidden)return;
+  const rows=todo.filter(i=>S.items[i.id]).map(i=>({i,k:got[i.id]||catGuess(i.name)}));
+  status(s.querySelector('#csst'),'');
+  s.querySelector('#csl').innerHTML='<p class="mut" style="margin-top:-6px">'+esc(note)+'</p>'
+    +rows.map((r,n)=>'<div class="csr" data-id="'+esc(r.i.id)+'"><label for="cs'+n+'"><b>'+esc(r.i.name)+'</b><small>'+esc(LOCN[locOf(r.i)])+'</small></label>'+catSel('cs'+n,r.k,{label:'Category for '+r.i.name})+'</div>').join('')
+    +'<div class="acts"><button type="button" class="ghost" id="cscan">Cancel</button><button type="button" class="pri" id="csok">Save</button></div>';
+  s.querySelector('#cscan').onclick=closeSheet;
+  s.querySelector('#csok').onclick=()=>{
+    const done=[];
+    for(const row of s.querySelectorAll('.csr')){const it=S.items[row.dataset.id],k=row.querySelector('select').value;if(it&&isCat(k)&&!catOf(it)){put('items',{...it,cat:k});done.push(it.id)}}
+    closeSheet();if(!done.length)return;
+    toast(done.length+' item'+(done.length>1?'s':'')+' sorted',[['Undo',()=>{for(const id of done){const c=S.items[id];if(c){const n={...c};delete n.cat;put('items',n)}}}]]);
+  };
+}
 $('#plist').addEventListener('click',e=>{
   const b=e.target.closest('[data-a]');if(!b)return;const row=b.closest('.row');if(!row)return;
   const it=S.items[row.dataset.id];if(!it)return;const a=b.dataset.a,st=STEP[it.unit]||1,q=pendQ(it);
@@ -1044,6 +1210,7 @@ function editNote(a,b){
   const ps=x=>isPk(x)?fq(x.pack.n)+' '+x.unit+(+x.pack.g>0?', '+fq(x.pack.g)+' g':''):'';
   if(ps(a)!==ps(b))o.push(ps(b)?(ps(a)?'pack size '+ps(b):'counts packs of '+ps(b)):'counted in whole packs');
   if(locOf(a)!==locOf(b))o.push('kept in '+LOCN[locOf(b)]);
+  if(catOf(a)!==catOf(b))o.push(catOf(b)?'category '+catLabel(catOf(b)):'category cleared');
   if(((mainStore(a)||{}).name||'')!==((mainStore(b)||{}).name||''))o.push('shop '+((mainStore(b)||{}).name||'not recorded'));
   if((a.expirationDate||'')!==(b.expirationDate||''))o.push(b.expirationDate?'expiry '+fexp(b.expirationDate):'expiry cleared');
   if((a.food!==false)!==(b.food!==false))o.push(b.food!==false?'used in meal plans':'not used in meal plans');
@@ -1063,14 +1230,14 @@ function openEdit(it){
    +'<div><label class="f" for="epu">Of</label><select id="epu"'+(pk?' disabled':'')+'>'+opts(PACKU.map(u=>[u,u]),pk?it.unit:hint&&!hint.n&&hint.g?(/\bml\b|\bl\b|cl\b/i.test(sz)?'ml':'g'):'pc')+'</select></div>'
    +'<div><label class="f" for="epg">Pack weight, g</label><input id="epg" inputmode="decimal" value="'+(pk&&+it.pack.g>0?fq(it.pack.g):!pk&&hint&&hint.g?hint.g:'')+'" placeholder="Optional"></div></div>'
    +'<p class="note" id="epkn">'+(pk?'Prices stay per pack. A new size is for packs added from now on.':'Prices stay per pack.'+(sz?' Online: '+esc(sz)+'.':''))+'</p></div></div>'
-   +'<label class="f" for="eo">Where it’s kept</label><select id="eo">'+locOpts(locOf(it))+'</select>'
+   +'<div class="g2"><div><label class="f" for="eo">Where it’s kept</label><select id="eo">'+locOpts(locOf(it))+'</select></div><div><label class="f" for="ec">Category</label>'+catSel('ec',catOf(it),{add:true})+'</div></div>'
    +'<label class="f">Usually bought at</label>'+shopPick((mainStore(it)||{}).name||'',{id:'esh',none:'Not recorded',label:'Usually bought at'})
    +'<label class="f">Expiry date</label><div id="ex">'+expInput(it.expirationDate)+'</div>'
    +(it.expirationSource==='ocr'?'<p class="note">Read from a photo. Saving a different date replaces it.</p>':'')
    +'<label class="chk"><input type="checkbox" id="ef"'+(it.food!==false?' checked':'')+'> Use in meal plans</label>'
    +((it.aliases||[]).length?'<p class="mut">Receipt labels: '+esc(it.aliases.join(', '))+'</p>':'')
    +'<div class="acts"><button type="button" class="ghost" id="edel">Delete</button><button type="button" class="ghost" id="ecan">Cancel</button><button type="button" class="pri" id="esave">Save</button></div>');
-  wireShopPick(s,null,'esh');
+  wireShopPick(s,null,'esh');wireCatSel(s,'ec');
   s.querySelector('#epk').onchange=e=>{s.querySelector('#epkf').hidden=!e.target.checked;if(pk)s.querySelector('#epkn').textContent=e.target.checked?'':'Saving counts this in whole packs again, at the last price.'};
   s.querySelector('#ecan').onclick=()=>{if(openId===it.id)drawItem();else closeSheet()};
   s.querySelector('#edel').onclick=e=>{
@@ -1082,7 +1249,9 @@ function openEdit(it){
     const stn=shopRead(s,'esh'),ms0=mainStore(cur);
     const q=Math.max(0,r3(num(s.querySelector('#eq').value))),want=s.querySelector('#epk').checked,pn=r3(num(s.querySelector('#epn').value)),pg=Math.max(0,r3(num(s.querySelector('#epg').value)));
     if(want&&!(pn>0)){s.querySelector('#epn').focus();toast('Say how much a pack holds');return}
+    const ck=catRead(s,'ec');if(s.querySelector('#ec').value==='+'&&!ck){s.querySelector('#ecn').focus();toast('Name the new category');return}
     let nx={...cur,autoName:false,name:s.querySelector('#en').value.trim()||cur.name,low:Math.max(0,num(s.querySelector('#el').value)),loc:s.querySelector('#eo').value,food:s.querySelector('#ef').checked};
+    if(ck)nx.cat=ck;else delete nx.cat;
     if(isPk(cur)){nx=withQty(nx,q);if(want)nx.pack={n:pn,...(pg?{g:pg}:{})};else nx=fromPacks(nx)}
     else{nx={...nx,qty:q,unit:s.querySelector('#eu').value};if(want)nx=toPacks(nx,pn,s.querySelector('#epu').value,pg)}
     if(stn&&(!ms0||norm(ms0.name)!==norm(stn)))nx=withStore(nx,{name:stn,date:today()});
@@ -1193,7 +1362,7 @@ function drawItem(first){
   const box=$('#sheet').firstElementChild,top=box&&!first?box.scrollTop:0;
   const open=[...$('#sheet').querySelectorAll('details[open][data-key]')].map(d=>d.dataset.key);
   const refs=receiptRefs(it),bd=refs.length?refs[0].r.date:(it.bought||it.added||'');
-  let h='<h2>'+esc(it.name)+'</h2><p class="mut" style="margin-top:-6px">'+fq(pendQ(it))+' '+esc(it.unit)+(PEND[it.id]?' (not saved yet)':'')+(isPk(it)?' · '+fpk(packsLeft(effI(it))):'')+' · '+LOCN[locOf(it)]+'</p>';
+  let h='<h2>'+esc(it.name)+'</h2><p class="mut" style="margin-top:-6px">'+fq(pendQ(it))+' '+esc(it.unit)+(PEND[it.id]?' (not saved yet)':'')+(isPk(it)?' · '+fpk(packsLeft(effI(it))):'')+' · '+LOCN[locOf(it)]+(catOf(it)?' · '+esc(catLabel(catOf(it))):'')+'</p>';
   h+='<div class="buyl" id="dbuy"><span>'+(bd&&fdate(bd)?'Bought '+esc(fdate(bd))+(refs.length?'':' <span class="mut">(date added)</span>'):'<span class="mut">Purchase date not recorded</span>')+'</span>'
    +(refs.length?'<button type="button" class="lnk" data-rv="'+esc(refs[0].r.id)+'" data-k="'+refs[0].k+'">View receipt</button>':'')+'</div>'
    +(refs.length>1?'<p class="note" style="margin-top:0">Also on '+refs.slice(1,5).map(x=>'<button type="button" class="lnk" data-rv="'+esc(x.r.id)+'" data-k="'+x.k+'">'+esc(fdate(x.r.date)||x.r.store||'receipt')+'</button>').join(', ')+(refs.length>5?' and '+(refs.length-5)+' more':'')+'</p>':'');
@@ -1460,20 +1629,26 @@ function newFromBarcode(code){
    +'<label class="f" for="nn">Name</label><div class="ac"><input id="nn" placeholder="Optional. Leave empty to use the name found online" autocomplete="off"><div class="acl" id="nnl" hidden></div></div>'
    +'<p class="mut" style="margin:6px 0 0">Pick an existing item to attach this barcode to it.</p>'
    +'<div class="g3"><div><label class="f" for="nq">Amount</label><input id="nq" inputmode="decimal" value="1"></div><div><label class="f" for="nu">Unit</label><select id="nu">'+unitOpts('pc')+'</select></div><div><label class="f" for="nl">Where</label><select id="nl">'+locOpts('pantry')+'</select></div></div>'
+   +'<label class="f" for="nc">Category</label>'+catSel('nc','',{add:true})
    +'<label class="f">Bought at</label>'+shopPick(pref('lastStore')||'',{id:'nsh',none:'Not recorded',label:'Bought at'})
    +'<label class="f">Expiry date (optional)</label><div id="nx">'+expInput('')+'</div>'
    +'<div class="acts"><button type="button" class="ghost" id="ncan">Cancel</button><button type="button" class="pri" id="nok">Add to pantry</button></div>');
-  let sel=null;wireShopPick(s,null,'nsh');
-  ac(s.querySelector('#nn'),s.querySelector('#nnl'),(it,name)=>{sel=it||null;s.querySelector('#nn').value=it?it.name:name;if(it){s.querySelector('#nu').value=perU(it);s.querySelector('#nl').value=locOf(it)}});
+  let sel=null,cSet=false;wireShopPick(s,null,'nsh');wireCatSel(s,'nc');
+  const nc=s.querySelector('#nc'),cTo=k=>{if(!cSet&&nc.value!=='+')nc.value=k||''};
+  nc.addEventListener('change',()=>{cSet=true});
+  s.querySelector('#nn').addEventListener('input',e=>{const ex=findItem(e.target.value);cTo(ex&&catOf(ex)||catGuess(e.target.value))});
+  ac(s.querySelector('#nn'),s.querySelector('#nnl'),(it,name)=>{sel=it||null;s.querySelector('#nn').value=it?it.name:name;cTo(it&&catOf(it)||catGuess(it?it.name:name));if(it){s.querySelector('#nu').value=perU(it);s.querySelector('#nl').value=locOf(it)}});
   s.querySelector('#ncan').onclick=closeSheet;
   s.querySelector('#nok').onclick=()=>{
     const nm=s.querySelector('#nn').value.trim(),q=num(s.querySelector('#nq').value)||1,stn=shopRead(s,'nsh'),loc=s.querySelector('#nl').value;
+    const ck=catRead(s,'nc');if(nc.value==='+'&&!ck){s.querySelector('#ncn').focus();return}
     let it;const xd=expRead(s.querySelector('#nx')),xp=xd?expPatch(xd,'manual'):{};
+    if(sel&&S.items[sel.id]&&ck&&!catOf(S.items[sel.id]))xp.cat=ck;
     let lq=q;
     if(sel&&S.items[sel.id]&&norm(sel.name)===norm(nm)){const c=S.items[sel.id],nu=s.querySelector('#nu').value;
       if(isPk(c)){const a=addStock(c,q,nu,{store:stn,date:today()});lq=r3(a.qty-(+c.qty||0));it=withProv({...a,...xp,barcode:code,bought:today()},lq,c.unit,'barcode')}
       else it=withProv({...c,...xp,barcode:code,qty:r3((+c.qty||0)+q),bought:today()},q,c.unit,'barcode')}
-    else{const nu=s.querySelector('#nu').value;it=withProv({id:uid('i'),name:nm||'New product '+code.slice(-4),autoName:!nm,aliases:[],qty:q,unit:nu,loc,food:loc!=='household',low:0,barcode:code,bought:today(),added:today(),...xp},q,nu,'barcode',true)}
+    else{const nu=s.querySelector('#nu').value;it=withProv({id:uid('i'),name:nm||'New product '+code.slice(-4),autoName:!nm,aliases:[],qty:q,unit:nu,loc,food:loc!=='household',low:0,barcode:code,bought:today(),added:today(),...(ck?{cat:ck}:{}),...xp},q,nu,'barcode',true)}
     if(stn){it=withStore(it,{name:stn,date:today()});pref('lastStore',stn)}
     put('items',it);requestLookup(it,code);closeSheet();logEv('barcode',evItem(it,{qty:lq,store:stn||null}));
     toast((nm||'Product')+' added. Details are being looked up online.');
@@ -1490,27 +1665,39 @@ function drawMShop(force){
   mSig=sig;box.innerHTML=shopPick(mShop,{id:'msh',none:'Not recorded',label:'Bought at'});
   wireShopPick(box,()=>{mShop=shopRead(box,'msh');mSig=JSON.stringify([knownShops(),mShop])},'msh');
 }
+// the by-hand category: guessed from the name (or the item's own) until the user picks one
+let mCat='',mCatSet=false,mCSig='';
+function drawMCat(force){
+  const box=$('#mcw'),sig=JSON.stringify([ownCats(),mCat]),sel=box.querySelector('select');
+  if(!force&&(sig===mCSig||(sel&&(document.activeElement===sel||sel.value==='+'))))return;
+  mCSig=sig;box.innerHTML=catSel('mc',mCat,{add:true});wireCatSel(box,'mc');
+  box.querySelector('#mc').addEventListener('change',e=>{mCatSet=true;if(e.target.value!=='+')mCat=e.target.value});
+}
+function mCatTo(k){if(mCatSet)return;mCat=k||'';const sel=$('#mc');if(sel&&sel.value!=='+')sel.value=mCat}
 let mSel=null;
 function mHint(){
   const v=$('#mn').value.trim(),it=mSel&&norm(mSel.name)===norm(v)?S.items[mSel.id]:findItem(v);
   $('#mhint').textContent=!v?' ':it?'You have '+fq(it.qty)+' '+it.unit+(isPk(it)?' (packs of '+fq(it.pack.n)+')':'')+'. This adds to it.':'New item. Pick where it’s kept.';
 }
 ac($('#mn'),$('#mnl'),(it,name)=>{
-  if(it){mSel=it;$('#mn').value=it.name;$('#mu').value=perU(it);$('#ml').value=locOf(it);if(mainStore(it)){mShop=mainStore(it).name;drawMShop(true)}$('#mq').value=isPk(it)||STEP[it.unit]>=1?1:STEP[it.unit]}
-  else{mSel=null;$('#mn').value=name}
+  if(it){mSel=it;$('#mn').value=it.name;$('#mu').value=perU(it);$('#ml').value=locOf(it);mCatTo(catOf(it)||catGuess(it.name));if(mainStore(it)){mShop=mainStore(it).name;drawMShop(true)}$('#mq').value=isPk(it)||STEP[it.unit]>=1?1:STEP[it.unit]}
+  else{mSel=null;$('#mn').value=name;mCatTo(catGuess(name))}
   mHint();$('#mq').focus();$('#mq').select();
 });
-$('#mn').addEventListener('input',()=>{if(mSel&&norm(mSel.name)!==norm($('#mn').value))mSel=null;mHint()});
+$('#mn').addEventListener('input',()=>{if(mSel&&norm(mSel.name)!==norm($('#mn').value))mSel=null;const ex=mSel||findItem($('#mn').value);mCatTo(ex&&catOf(ex)||catGuess($('#mn').value));mHint()});
 $('#mf').addEventListener('submit',e=>{
   e.preventDefault();const name=$('#mn').value.trim();if(!name)return;
   const q=num($('#mq').value);if(!(q>0)){$('#mq').focus();return}
   let it=mSel&&S.items[mSel.id]&&norm(mSel.name)===norm(name)?S.items[mSel.id]:findItem(name);
   const stn=shopRead($('#mshw'),'msh'),st=stn?{name:stn,date:today()}:null;if(stn)pref('lastStore',stn);mShop=stn;
   const xd=expRead($('#mxf')),xp=xd?expPatch(xd,'manual'):{};
+  const ck=catRead($('#mcw'),'mc');if($('#mc').value==='+'&&!ck){$('#mcn').focus();return}
+  // an existing item takes the category only when it has none yet
+  if(it&&ck&&!catOf(it))xp.cat=ck;
   if(it&&isPk(it)){const prev=it,mu=$('#mu').value,a=addStock(it,q,mu,{store:stn,date:today()}),lq=r3(a.qty-(+it.qty||0));put('items',withProv(withStore({...a,...xp,bought:today()},st),lq,it.unit,'hand'));const h=logEv('hand',evItem(it,{qty:lq,store:stn||null}));toast('Added '+fq(q)+' '+mu+' '+it.name+(mu==='pack'?' ('+fq(lq)+' '+it.unit+')':''),[['Undo',()=>{put('items',prev);unlog(h)}]])}
   else if(it){const prev=it;put('items',withProv(withStore({...it,...xp,qty:r3((+it.qty||0)+q),bought:today()},st),q,it.unit,'hand'));const h=logEv('hand',evItem(it,{qty:q,store:stn||null}));toast('Added '+fq(q)+' '+it.unit+' '+it.name,[['Undo',()=>{put('items',prev);unlog(h)}]])}
-  else{const ml=$('#ml').value,mu=$('#mu').value;it=withProv(withStore({id:uid('i'),name,aliases:[],qty:q,unit:mu,loc:ml,food:ml!=='household',low:0,bought:today(),added:today(),...xp},st),q,mu,'hand',true);put('items',it);const id=it.id,h=logEv('hand',evItem(it,{qty:q,store:stn||null}));toast('Added '+name,[['Undo',()=>{del('items',id);unlog(h)}]])}
-  drawMShop(true);$('#mn').value='';$('#mq').value=1;$('#mx').value='';$('#mxf').querySelector('[data-x=m]').checked=false;mSel=null;mHint();$('#mn').focus();
+  else{const ml=$('#ml').value,mu=$('#mu').value;it=withProv(withStore({id:uid('i'),name,aliases:[],qty:q,unit:mu,loc:ml,food:ml!=='household',low:0,bought:today(),added:today(),...(ck?{cat:ck}:{}),...xp},st),q,mu,'hand',true);put('items',it);const id=it.id,h=logEv('hand',evItem(it,{qty:q,store:stn||null}));toast('Added '+name,[['Undo',()=>{del('items',id);unlog(h)}]])}
+  drawMShop(true);mCat='';mCatSet=false;drawMCat(true);$('#mn').value='';$('#mq').value=1;$('#mx').value='';$('#mxf').querySelector('[data-x=m]').checked=false;mSel=null;mHint();$('#mn').focus();
   if(it&&!S.info[it.id]&&!S.lookups[it.id]&&it.food!==false)requestLookup(it);
 });
 
@@ -1613,13 +1800,14 @@ For each product return:
 - qty: how many I have, in the unit below (count packs or pieces; for loose produce estimate kg)
 - unit: pc for single items (a bottle, tin, jar, bar), pack for multipacks and bags, kg or g for loose food, L or ml only if that's clearer
 - loc: where it's kept at home: produce, fridge, freezer, pantry, drinks, household
+- cat: what the product is, one of: ${catKeys().join(', ')} (by what it is, not where it's kept: frozen peas are veg, ice cream is snacks; other only when nothing fits)
 - food: true for food and drink, false for toiletries, cleaning, kitchen paper etc.
 - barcode: digits or ""
 - photo: the number of the photo it's in
 - expiry: the best-before, use-by or expiry date printed on this product in the photos, copied exactly as printed with its label (e.g. "EXP 03/11/27", "BB END 11/2027", "CONSUMIR PREF. ANTES 12.2027"). Do not reorder or reformat the digits. Ignore lot numbers, packing dates and prices. "" if no expiry date is clearly legible; never guess one.
 - expiry_iso: your reading of that date as YYYY-MM-DD, or YYYY-MM when only month and year are printed, or ""
 Skip anything that isn't a product I bought (hands, shelves, bags). Don't invent products you can't make out.
-Reply with JSON only: {"products":[{"seen":"","name":"","match":null,"qty":1,"unit":"pc","loc":"pantry","food":true,"barcode":"","photo":1,"expiry":"","expiry_iso":"","list":null}]}`;
+Reply with JSON only: {"products":[{"seen":"","name":"","match":null,"qty":1,"unit":"pc","loc":"pantry","cat":"canned","food":true,"barcode":"","photo":1,"expiry":"","expiry_iso":"","list":null}]}`;
     const r=await SAMPLE(prompt,{images,modelTier:'complex',cache:false,onText:({text:t})=>{const n=(String(t).match(/"seen"/g)||[]).length;if(n)status(st,'Looking at the products… '+n+' found',true)}});
     const out=parseJSON(r.text);
     const prods=Array.isArray(out.products)?out.products:[];
@@ -1629,7 +1817,7 @@ Reply with JSON only: {"products":[{"seen":"","name":"","match":null,"qty":1,"un
       if(!bc&&ph&&perPhoto[ph]===1&&codes[ph-1])bc=codes[ph-1];
       let match=S.items[l.match]?l.match:'';
       if(!match&&bc){const hit=items().find(i=>i.barcode===bc||(S.info[i.id]||{}).barcode===bc);if(hit)match=hit.id}
-      return{raw:String(l.seen||'').slice(0,120),name:String(l.name||l.seen||'Product').slice(0,80),match,qty:num(l.qty)||1,unit:UNITS.includes(l.unit)?l.unit:'pc',total:0,loc:LOCN[l.loc]?l.loc:'pantry',food:l.food!==false,on:true,barcode:bc,photo:num(l.photo)||0,exp:readExp(l.expiry,l.expiry_iso),expSrc:'ocr',list:S.shopping[l.list]?l.list:''};
+      return{raw:String(l.seen||'').slice(0,120),name:String(l.name||l.seen||'Product').slice(0,80),match,qty:num(l.qty)||1,unit:UNITS.includes(l.unit)?l.unit:'pc',total:0,loc:LOCN[l.loc]?l.loc:'pantry',cat:lineCat(l,match),food:l.food!==false,on:true,barcode:bc,photo:num(l.photo)||0,exp:readExp(l.expiry,l.expiry_iso),expSrc:'ocr',list:S.shopping[l.list]?l.list:''};
     });
     if(!lines.length)throw{message:'No products found. Try a closer photo with the labels facing the camera.'};
     pending={kind:'photos',store:pref('lastStore')||'',addr:'',date:today(),total:0,lines};
@@ -1669,17 +1857,18 @@ For each purchased line return:
 - unit: one of pc, pack, kg, g, L, ml
 - total: the line total in euros, as a number
 - loc: where it's kept at home: produce, fridge, freezer, pantry, drinks, household
+- cat: what the product is, one of: ${catKeys().join(', ')} (by what it is, not where it's kept: frozen peas are veg, ice cream is snacks; other only when nothing fits)
 - food: true for food and drink, false for toiletries, cleaning, kitchen paper etc.
 - skip: true for deposits, bags, discounts and other non-products${images?`
 - part: the number of the ${images.length>1?'slice':'photo'} the line is in (1${images.length>1?' to '+images.length:''})
 - pos: roughly where the line sits in that ${images.length>1?'slice':'photo'}, from 0 (top) to 1 (bottom)`:''}
 Also return the store chain name only (e.g. "Mercadona", "Pingo Doce", "Continente"), the store's street address and town as printed, the date as YYYY-MM-DD, and the receipt's printed total.
-Reply with JSON only: {"store":"","store_address":"","date":"","total":0,"lines":[{"raw":"","name":"","match":null,"qty":1,"unit":"pc","total":0,"loc":"pantry","food":true,"skip":false,"list":null${images?',"part":1,"pos":0':''}}]}`;
+Reply with JSON only: {"store":"","store_address":"","date":"","total":0,"lines":[{"raw":"","name":"","match":null,"qty":1,"unit":"pc","total":0,"loc":"pantry","cat":"canned","food":true,"skip":false,"list":null${images?',"part":1,"pos":0':''}}]}`;
     const r=await SAMPLE(prompt,{images,modelTier:'complex',cache:false,onText:({text:t})=>{const n=(String(t).match(/"raw"/g)||[]).length;if(n)status($('#rstat'),'Reading the receipt… '+n+' lines so far',true)}});
     const out=parseJSON(r.text);
     // where the line is on the photo (0 top, 1 bottom), to scroll the saved photo to it later
     const yOf=l=>{const rg=ranges[Math.round(num(l.part))-1]||(ranges.length===1?ranges[0]:null);if(!rg||l.pos==null||l.pos==='')return null;return Math.round(Math.min(1,Math.max(0,rg[0]+Math.min(1,Math.max(0,num(l.pos)))*rg[1]))*1000)/1000};
-    const lines=(Array.isArray(out.lines)?out.lines:[]).map(l=>({raw:String(l.raw||'').slice(0,120),name:String(l.name||l.raw||'').slice(0,80),match:S.items[l.match]?l.match:'',qty:num(l.qty)||1,unit:UNITS.includes(l.unit)?l.unit:'pc',total:num(l.total),loc:LOCN[l.loc]?l.loc:'pantry',food:l.food!==false,on:!l.skip,y:yOf(l),list:S.shopping[l.list]?l.list:''}));
+    const lines=(Array.isArray(out.lines)?out.lines:[]).map(l=>({raw:String(l.raw||'').slice(0,120),name:String(l.name||l.raw||'').slice(0,80),match:S.items[l.match]?l.match:'',qty:num(l.qty)||1,unit:UNITS.includes(l.unit)?l.unit:'pc',total:num(l.total),loc:LOCN[l.loc]?l.loc:'pantry',cat:lineCat(l,S.items[l.match]?l.match:''),food:l.food!==false,on:!l.skip,y:yOf(l),list:S.shopping[l.list]?l.list:''}));
     if(!lines.length)throw{message:'No lines found. Try a sharper, flatter photo.'};
     pending={store:String(out.store||'').trim(),addr:String(out.store_address||'').trim(),date:/^\d{4}-\d\d-\d\d$/.test(out.date)?out.date:today(),total:num(out.total),lines,file:file||null,text:text||''};
     pending.list=suggestList(pending,[]);
@@ -1688,6 +1877,8 @@ Reply with JSON only: {"store":"","store_address":"","date":"","total":0,"lines"
   }catch(e){status($('#rstat'),aiErr(e))}
   busyAI=false;
 }
+// a review line's category: the pantry item's own when it has one, else Claude's (checked), else a guess from the name
+function lineCat(l,match){const it=match&&S.items[match];if(it&&catOf(it))return catOf(it);return catKeys().includes(l.cat)?l.cat:catGuess(l.name||'')}
 /* ---------- what a purchase does to the shopping list and to stock added without a receipt ---------- */
 const listPrompt=()=>{const L=shop();return L.length?'My shopping list (id | name | amount, note):\n'+L.map(s=>s.id+' | '+s.name+' | '+[sAmt(s),s.note].filter(Boolean).join(', ')).join('\n')+'\n':''};
 // the pantry item a review line goes to, found the way commitReceipt finds it
@@ -1758,7 +1949,7 @@ function renderReview(){
    +(ph?'':'<div class="check '+(ok?'ok':'bad')+'">'+(P.total?(ok?'Lines add up to the receipt total, '+eur(P.total)+'.':'Lines add up to '+eur(sum)+' but the receipt says '+eur(P.total)+'. Check for a missed or doubled line.'):'Lines add up to '+eur(sum)+'.')+'</div>')
    +P.lines.map((l,k)=>'<div class="rl'+(l.on?'':' off')+'" data-k="'+k+'">'
      +'<div class="top"><label class="chk"><input type="checkbox" data-f="on"'+(l.on?' checked':'')+' aria-label="Include"></label><input type="text" data-f="name" value="'+esc(l.name)+'" aria-label="Name">'+(ph?'':'<span class="pr">'+eur(l.total)+'</span>')+'</div>'
-     +'<div class="bot"><input data-f="qty" inputmode="decimal" value="'+fq(l.qty)+'" aria-label="Amount"><select data-f="unit" aria-label="Unit">'+unitOpts(l.unit)+'</select><select data-f="loc" aria-label="Where">'+locOpts(l.loc)+'</select><select data-f="match" aria-label="Adds to">'+opts([['','New item'],...all.map(i=>[i.id,'Adds to: '+i.name])],l.match)+'</select></div>'
+     +'<div class="bot"><input data-f="qty" inputmode="decimal" value="'+fq(l.qty)+'" aria-label="Amount"><select data-f="unit" aria-label="Unit">'+unitOpts(l.unit)+'</select><select data-f="loc" aria-label="Where">'+locOpts(l.loc)+'</select>'+catSel('rc'+k,l.cat,{f:'cat',label:'Category'})+'<select data-f="match" aria-label="Adds to">'+opts([['','New item'],...all.map(i=>[i.id,'Adds to: '+i.name])],l.match)+'</select></div>'
      +'<div data-f="pk">'+pkHtml(P,l)+'</div><div data-f="pv">'+provHtml(P,l)+'</div>'
      +'<small>'+esc([l.raw,ph&&l.photo?'photo '+l.photo:'',l.barcode?'barcode '+l.barcode:''].filter(Boolean).join(' · '))+'</small>'
      +(ph?'<div class="rx"><div class="lbl">Expiry</div><div data-f="exp">'+expInput(l.exp&&l.exp.date,'Expiry date for '+l.name)+'</div><p class="note">'+expNote(l)+'</p></div>':'')+'</div>').join('')
@@ -1784,7 +1975,8 @@ $('#review').addEventListener('input',e=>{
   if(f==='on'){l.on=e.target.checked;e.target.closest('.rl').classList.toggle('off',!l.on);$('#rok').textContent='Add '+pending.lines.filter(x=>x.on).length+' to pantry'}
   else if(f==='qty')l.qty=num(e.target.value);
   else if(f==='unit'){l.unit=e.target.value;l.uSet=true}
-  else{l[f]=e.target.value;if(f==='match'&&l.match&&S.items[l.match]){l.loc=locOf(S.items[l.match]);e.target.closest('.rl').querySelector('[data-f=loc]').value=l.loc}}
+  else if(f==='cat'){l.cat=e.target.value;l.catSet=true}
+  else{l[f]=e.target.value;if(f==='match'&&l.match&&S.items[l.match]){const it=S.items[l.match],r=e.target.closest('.rl');l.loc=locOf(it);r.querySelector('[data-f=loc]').value=l.loc;if(catOf(it)&&!l.catSet){l.cat=catOf(it);r.querySelector('[data-f=cat]').value=l.cat}}}
 });
 $('#review').addEventListener('click',e=>{
   if(e.target.id==='rdis'){pending=null;renderReview()}
@@ -1830,11 +2022,13 @@ function commitReceipt(){
       if(ph&&l.raw&&it.autoName)al.add(l.raw);
       const st0=stOf(l,lq),pk=isPk(base);
       let nx=withStore({...base,price:pk?base.price:l.total?r3(l.total/lq):it.price||0,aliases:[...al].slice(-6),bought:P.date,...src,...expOf(l,it),...(l.barcode&&!it.barcode?{barcode:l.barcode}:{})},pk&&st0?{...st0,price:l.total?base.price:null}:st0);
+      // the line's category goes on an item that has none, or when the user changed it in the review
+      if(isCat(l.cat)&&(!catOf(it)||l.catSet))nx.cat=l.cat;
       if(ph)nx=withProv(nx,lq,nx.unit,'photo',!!(it.provisional&&it.provisional.made&&!nx.provisional));
       put('items',nx);added++;ids[k]=it.id;if(ph)logEv('photo',evItem(nx,{qty:lq,store:stName||null}));
       const inf=S.info[it.id];if(nx.food!==false&&(!inf||(l.barcode&&inf.match!=='barcode')))wantLookup.set(nx.id,nx);
     }else{
-      let n=withStore({id:uid('i'),name:l.name||l.raw,aliases:l.raw&&!ph?[l.raw]:[],qty:r3(q),unit:l.unit,loc:l.loc,food:l.food&&l.loc!=='household',low:0,price:l.total?r3(l.total/q):0,bought:P.date,added:today(),...src,...expOf(l,null),...(l.barcode?{barcode:l.barcode}:{})},stOf(l,q));
+      let n=withStore({id:uid('i'),name:l.name||l.raw,aliases:l.raw&&!ph?[l.raw]:[],qty:r3(q),unit:l.unit,loc:l.loc,...(isCat(l.cat)?{cat:l.cat}:{}),food:l.food&&l.loc!=='household',low:0,price:l.total?r3(l.total/q):0,bought:P.date,added:today(),...src,...expOf(l,null),...(l.barcode?{barcode:l.barcode}:{})},stOf(l,q));
       if(ph)n=withProv(n,q,l.unit,'photo',true);
       put('items',n);made++;ids[k]=n.id;if(ph)logEv('photo',evItem(n,{qty:q,store:stName||null}));if(n.food)wantLookup.set(n.id,n);
     }
@@ -2003,7 +2197,7 @@ $('#slist').addEventListener('click',e=>{
         nx=withProv(withStore({...a,bought:today()},st),q,it.unit,'list')}
       else if(it){const c=sq&&conv(sq.q,sq.u,it.unit);q=c>0?c:(STEP[it.unit]>=1?1:Math.max(+it.low||0,STEP[it.unit]*5));
         nx=withProv(withStore({...it,qty:r3((+it.qty||0)+q),bought:today()},st),q,it.unit,'list')}
-      else{const u=sq?sq.u:(UNITS.includes(s.unit)?s.unit:'pc');q=sq?sq.q:1;nx=withProv(withStore({id:uid('i'),name:s.name,aliases:[],qty:q,unit:u,loc:'pantry',food:true,low:0,bought:today(),added:today()},st),q,u,'list',true)}
+      else{const u=sq?sq.u:(UNITS.includes(s.unit)?s.unit:'pc');q=sq?sq.q:1;const g=catGuess(s.name);nx=withProv(withStore({id:uid('i'),name:s.name,aliases:[],qty:q,unit:u,loc:'pantry',food:true,low:0,bought:today(),added:today(),...(g?{cat:g}:{})},st),q,u,'list',true)}
       put('items',nx);if(!it)requestLookup(nx);del('shopping',s.id);n++;
       logEv('stocked',evItem(nx,{qty:r3(q),listId:s.id,store:st?st.name:null}))}
     toast(n+' item'+(n>1?'s':'')+' put in the pantry. Adjust amounts there if needed.');return}

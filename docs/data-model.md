@@ -11,6 +11,7 @@ the body. Default access rules apply: everyone admitted reads, Contributors and 
 | qty | number | amount on hand, in `unit` |
 | unit | `pc` `pack` `kg` `g` `L` `ml` | |
 | loc | `produce` `fridge` `freezer` `pantry` `drinks` `household` | |
+| cat | string? | what the product is, apart from where it's kept: one of `fruit` `veg` `herbs` `meat` `fish` `dairy` `bread` `grains` `canned` `sauces` `baking` `breakfast` `snacks` `frozen` `drinks` `cleaning` `laundry` `care` `paper` `other`, or the household's own category as `x:` + its name (e.g. `x:Coffee`). Missing = not sorted. See "Categories" below |
 | food | bool | false = not used in meal plans |
 | low | number | low-stock alert threshold (0 = only when empty) |
 | price | number | last unit price paid |
@@ -30,6 +31,22 @@ the body. Default access rules apply: everyone admitted reads, Contributors and 
 | packs | {id, n, g?, k, price, left, bought, store?}[]? | the purchases still in stock, oldest first: `k` packs of `n` each, bought for `price` per pack, with `left` in the item's unit. Packs that run out are removed |
 
 All of these are optional, so older items load unchanged; no migration is needed.
+
+### Categories
+One category per item (`cat`), chosen for what the product is, not where it's kept: frozen peas are
+`veg`, ice cream is `snacks`, `frozen` is ready meals and frozen pizza. The list and its labels and dot
+colours are `CATS` in `app/index.html`. The household's own categories aren't stored anywhere else:
+the list of them is whatever `x:` values the items carry (`ownCats()`), so one goes away when no item uses it.
+
+- **Receipts and product photos:** Claude returns `cat` per line, checked against the list. A line
+  matched to an item that has a category shows that one. It is saved on a new item, on an existing
+  item that has none, or when the user changed it in the review.
+- **By hand, barcode, "Put ticked in pantry":** a guess from the English name (`catGuess()`, keyword
+  rules), which the user can change on the first two. An existing item only takes it when it has none.
+- **Sort into categories** (Pantry, category view): one Claude call per 80 unsorted items suggests a
+  category for each; without Claude, the names give the guess. The user checks them before saving.
+  Not logged in History (like other housekeeping); Undo takes the categories off again.
+- Changing it in Edit item is logged as an `edit` ("category Soups").
 
 ### Items counted in packs
 Turned on in Edit item ("Count what's inside each pack"), with the size suggested from the product
