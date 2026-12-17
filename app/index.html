@@ -451,7 +451,7 @@ details.hsum[open]>summary::after{content:"Hide"}
       <button type="button" class="tile" id="pfgo">
         <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>
         <b>Product photos</b>
-        <span>Camera or gallery, up to 6</span>
+        <span>Camera or gallery, up to 4</span>
       </button>
       <label class="tile">
         <input type="file" id="bf" accept="image/*" data-cam="barcode" hidden>
@@ -1707,17 +1707,26 @@ function parseJSON(t){
   if(a<0||b<=a)throw{message:'Claude’s answer wasn’t in the expected shape. Try again.'};
   try{return JSON.parse(t.slice(a,b+1))}catch(e){throw{message:'Claude’s answer was cut off or garbled. Try again.'}}
 }
+// how many images one Claude call may carry in this view (the platform says; 4 when it doesn't)
+const IMG_MAX=4;
+const imgMax=lim=>{const m=lim&&lim.images&&+lim.images.maxCount;return m>0?Math.min(m,8):IMG_MAX};
 function aiErr(e){
   const c=e&&e.code;
   if(c==='not_granted')return'Claude isn’t available in this view. Open the app on claude.ai.';
   if(c==='rate_limited')return'Claude is busy right now. Try again in a minute.';
+  if(c==='image_rejected')return'Claude couldn’t take that photo. Try a smaller JPG or PNG photo.';
   return(e&&e.message)||'Something went wrong. Try again.';
 }
-async function sliceImage(file){
+// a long receipt is cut into overlapping slices so its text stays readable: never more than max,
+// so a very long one gets taller slices rather than losing its end
+async function sliceImage(file,max){
   let bmp;try{bmp=await createImageBitmap(file)}catch(e){throw{message:'Couldn’t open that image. Try a JPG or PNG photo.'}}
-  const w=bmp.width,h=bmp.height,W=Math.min(w,1100),sc=W/w,H=Math.round(h*sc),tileH=Math.round(W*1.8),ov=Math.round(W*0.12),tiles=[];
-  if(H<=tileH*1.25)tiles.push([0,H]);else for(let y=0;;y+=tileH-ov){tiles.push([y,Math.min(tileH,H-y)]);if(y+tileH>=H)break}
-  const used=tiles.slice(0,8);
+  max=Math.max(1,max||IMG_MAX);
+  const w=bmp.width,h=bmp.height,W=Math.min(w,1100),sc=W/w,H=Math.round(h*sc),ov=Math.round(W*0.12),tiles=[];
+  let tileH=Math.round(W*1.8);
+  if(H>tileH*1.25&&Math.ceil((H-ov)/(tileH-ov))>max)tileH=Math.ceil((H+(max-1)*ov)/max);
+  if(H<=tileH*1.25||max===1)tiles.push([0,H]);else for(let y=0;;y+=tileH-ov){tiles.push([y,Math.min(tileH,H-y)]);if(y+tileH>=H)break}
+  const used=tiles.slice(0,max);
   const blobs=await Promise.all(used.map(([y,th])=>{
     const c=document.createElement('canvas');c.width=W;c.height=th;const x=c.getContext('2d');
     x.fillStyle='#fff';x.fillRect(0,0,W,th);x.drawImage(bmp,0,y/sc,w,th/sc,0,0,W,th);
@@ -1747,7 +1756,7 @@ async function saveReceiptImage(rid,file){
    several at once from the gallery, then read together.
    No file input uses capture="environment": the Claude phone app ignores taps on such inputs, so the
    buttons did nothing. Without it the phone asks camera or files, one tap more but it works everywhere. */
-const PH_MAX=6;let phTray=[];
+const PH_MAX=IMG_MAX;let phTray=[];
 function trayFree(){phTray.forEach(x=>URL.revokeObjectURL(x.url));phTray=[]}
 function trayAdd(files){for(const f of files)if(phTray.length<PH_MAX&&/^image\//.test(f.type||'image/'))phTray.push({f,url:URL.createObjectURL(f)})}
 function openTray(){
@@ -1775,7 +1784,7 @@ async function readPhotos(files){
   const lim=SAMPLE.limits?await SAMPLE.limits().catch(()=>null):null;
   if(lim&&!lim.images){status(st,'Photo reading isn’t available here.');return}
   busyAI=true;pending=null;renderReview();
-  const fs=files.slice(0,6);
+  const fs=files.slice(0,Math.min(PH_MAX,imgMax(lim)));
   try{
     status(st,'Preparing '+fs.length+' photo'+(fs.length>1?'s':'')+'…',true);
     const images=[],codes=[];
@@ -1839,7 +1848,7 @@ async function readReceipt({file,text}){
     if(file){
       const lim=SAMPLE.limits?await SAMPLE.limits().catch(()=>null):null;
       if(lim&&!lim.images)throw{message:'Photo reading isn’t available here. Paste the text instead.'};
-      ({blobs:images,ranges}=await sliceImage(file));
+      ({blobs:images,ranges}=await sliceImage(file,imgMax(lim)));
     }
     const known=items().map(i=>i.id+' | '+i.name+' | '+(i.aliases||[]).join('; ')+(i.provisional?' | added by hand, not on a receipt yet':'')).join('\n');
     const prompt=`Read this supermarket receipt${homeWhere()?' (I live in '+homeWhere()+'; expect local abbreviations)':''} and list every purchased line.
