@@ -340,7 +340,11 @@ when this was built, so it follows the recommendations there:
   category filter (including "Not sorted") and a multi-select shop filter (this replaces the old
   single-choice store pills, `#pfilt`). What's on shows as removable chips under the bar (`#pact`).
   Filters themselves aren't remembered. Each row's small text names the other grouping
-  ("Cupboard · …" in the category view, "Herbs and spices · …" in the place view).
+  ("Cupboard · …" in the category view, "Spices and dried herbs · …" in the place view).
+- **Fresh herbs** (`fresh`) was split from "Herbs and spices" at the owner's request on
+  17 December 2026; that category became "Spices and dried herbs", keeping its key `herbs`.
+  A herb's name alone (coriander, basil…) is guessed as fresh, with "dried", "ground" or
+  "flakes" as the spice. Items sorted before the split stay under the spices until moved.
 - **Sorting existing items:** while any item has no category, the category view starts with "N items
   have no category yet" and a *Sort into categories* button (also in the filter sheet), see
   `sortCats()`.

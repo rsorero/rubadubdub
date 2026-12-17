@@ -11,7 +11,7 @@ the body. Default access rules apply: everyone admitted reads, Contributors and 
 | qty | number | amount on hand, in `unit` |
 | unit | `pc` `pack` `kg` `g` `L` `ml` | |
 | loc | `produce` `fridge` `freezer` `pantry` `drinks` `household` | |
-| cat | string? | what the product is, apart from where it's kept: one of `fruit` `veg` `herbs` `meat` `fish` `dairy` `bread` `grains` `canned` `sauces` `baking` `breakfast` `snacks` `frozen` `drinks` `cleaning` `laundry` `care` `paper` `other`, or the household's own category as `x:` + its name (e.g. `x:Coffee`). Missing = not sorted. See "Categories" below |
+| cat | string? | what the product is, apart from where it's kept: one of `fruit` `veg` `fresh` (fresh herbs) `herbs` (spices and dried herbs) `meat` `fish` `dairy` `bread` `grains` `canned` `sauces` `baking` `breakfast` `snacks` `frozen` `drinks` `cleaning` `laundry` `care` `paper` `other`, or the household's own category as `x:` + its name (e.g. `x:Coffee`). Missing = not sorted. See "Categories" below |
 | food | bool | false = not used in meal plans |
 | low | number | low-stock alert threshold (0 = only when empty) |
 | price | number | last unit price paid |
@@ -34,7 +34,9 @@ All of these are optional, so older items load unchanged; no migration is needed
 
 ### Categories
 One category per item (`cat`), chosen for what the product is, not where it's kept: frozen peas are
-`veg`, ice cream is `snacks`, `frozen` is ready meals and frozen pizza. The list and its labels and dot
+`veg`, ice cream is `snacks`, `frozen` is ready meals and frozen pizza. A bunch or pot of
+herbs is `fresh`; dried herbs and spices are `herbs` (the key kept its name when Fresh herbs was
+split off on 17 December 2026, so items sorted before then stay put). The list and its labels and dot
 colours are `CATS` in `app/index.html`. The household's own categories aren't stored anywhere else:
 the list of them is whatever `x:` values the items carry (`ownCats()`), so one goes away when no item uses it.
 
