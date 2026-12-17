@@ -50,6 +50,10 @@ window.claude = { use: async (name) => {
   if (name !== 'sample') return null;
   const f = async (prompt, opts) => {
     window.__prompts.push(prompt);
+    const imgs = opts && opts.images ? [].concat(opts.images) : [];
+    (window.__imgCounts = window.__imgCounts || []).push(imgs.length);
+    // like the platform: at most limits().images.maxCount images per call
+    if (imgs.length > 4) throw { code: 'image_rejected', message: 'at most 4 images per call' };
     await new Promise(r => setTimeout(r, 100));
     const key = prompt.includes('CHANGE MEAL') ? 'tweak'
               : prompt.includes('Find its expiry date only') ? 'expiry'
@@ -68,7 +72,7 @@ window.claude = { use: async (name) => {
     }
     return { text };
   };
-  f.limits = async () => ({ images: true });
+  f.limits = async () => ({ maxPromptBytes: 262144, images: { maxCount: 4, maxInputBytes: 20000000, mediaTypes: ['image/jpeg', 'image/png'] } });
   return f;
 }};
 """ % json.dumps(REPLIES)
@@ -1168,6 +1172,24 @@ async def main():
         await page.click("#dclose")
         check(await page.locator('#plist .grp[data-g="x:Soups"] .row[data-id="i-gazpacho"]').count() == 1, "the new category is a group")
         await page.evaluate("localStorage.removeItem('pm-pgroup')")
+
+        print("long receipt photo")
+        # a very long receipt is cut into slices, never more than Claude takes in one call
+        def png(w, h):
+            import struct, zlib
+            row = b"\x00" + b"\xff" * w
+            body = zlib.compress(row * h, 9)
+            chunk = lambda t, d: struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d) & 0xffffffff)
+            return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 0, 0, 0, 0)) + chunk(b"IDAT", body) + chunk(b"IEND", b"")
+        await page.evaluate("s => localStorage.setItem('pm-local', s)", json.dumps(STATE))
+        await load("#add")
+        await page.evaluate("window.__imgCounts = []")
+        await page.set_input_files("#rf", {"name": "long.png", "mimeType": "image/png", "buffer": png(800, 12000)})
+        await page.wait_for_timeout(2500)
+        counts = await page.evaluate("window.__imgCounts")
+        check(counts and 1 < counts[-1] <= 4, f"a very long receipt is sent as at most 4 slices ({counts})")
+        check(await page.locator("#review .rl").count() == 3 and "at most" not in await page.inner_text("#rstat"), "the long receipt is read without an image error")
+        await page.evaluate("() => { const s = document.querySelector('#rdis'); if (s) s.click(); }")
 
         print("connection indicator")
         # a second page with a simulated shared db whose snapshots the test sends by hand
