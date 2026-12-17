@@ -17,8 +17,10 @@ This file adds where things stand, what's open, and what tripped us up before.
   the artifact, so republish `tools/lookup.py` whenever it changes.
 - **Location** (city, usual shop) is the `settings/home` document, set on the Meals tab.
   It is never in code.
-- **Live version:** matches `main` (16 December 2026):
-  everything up to #21, product categories (issue #20). Before that, #17 brought the Simple
+- **Live version:** matches `main` (17 December 2026):
+  everything up to #23, which keeps Claude calls within the per-request image limit
+  (see "Image limit per Claude call" below). Before that, #21 brought product categories
+  (issue #20), and #17 brought the Simple
   meals option, and #15 brought pack counting (#12),
   meal freshness (#13), sharing (#14) and who last edited (#15) on top of #11.
   On 8 December a deploy from `main` had removed sharing and meal freshness, because their
@@ -361,13 +363,29 @@ when this was built, so it follows the recommendations there:
   prints `error` (with `notFound`, so the older task prompt doesn't save it) and exits 2.
   The task prompt leaves such requests pending.
 
+## Image limit per Claude call (17 December 2026, PR #23)
+
+- Claude calls from the page take at most `limits().images.maxCount` images (4 today).
+  `limits().images` is an object `{maxCount, maxInputBytes, mediaTypes}`, not a number.
+- A receipt photo used to be cut into up to 8 overlapping slices, so one long receipt was
+  refused with "at most 4 images per call". `sliceImage(file, max)` now makes at most
+  `imgMax(lim)` slices (4 when the view doesn't say, never more than 8): a very long receipt
+  gets taller slices instead, so its end is no longer dropped.
+- The product photo tray (`PH_MAX`) holds 4, and `readPhotos` sends at most `imgMax(lim)`.
+- `aiErr` has a message for `image_rejected`.
+- The platform downsizes each image to about 1.2 megapixels, so taller slices lose some
+  resolution. If very long receipts read badly, the next step is several calls of up to
+  `maxCount` slices each, with the lines merged.
+- Smoke check "long receipt photo": the fake Claude refuses more than 4 images, and an
+  800 × 12000 px receipt must go through as at most 4 slices.
+
 ## More lookup sources and a camera tray (27 November 2026, artifact version 22)
 
 - `lookup.py ean` tries Open Food Facts, then Open Products Facts, Open Beauty Facts, Open Pet
   Food Facts and UPCitemdb. A product found in the products or beauty database gets `food: false`.
   Then the task can web-search the barcode (`match: "web"`: name, brand and size only).
 - Product photos open a tray sheet (`openTray()`): "Take a photo" (camera input, one shot each)
-  and "From gallery" (several), up to 6, then "Read N photos".
+  and "From gallery" (several), up to 6, then "Read N photos". (Up to 4 since #23.)
 - Merged branch `claude/recipe-ui-spacing-collapsible-r05n9w` (meal options), which another
   session had deployed as version 21.
 - Fixed in version 23: in the Claude phone app, tapping a file input with `capture="environment"`
@@ -462,6 +480,14 @@ when this was built, so it follows the recommendations there:
   --detach`), run the checks there and publish that file, keeping your PR branch clean.
   Then tell the other session with `send_message` (`list_sessions` finds it) what is live,
   so its next deploy starts from a tip that has your work.
+- **A comment sent to Claude on the artifact wakes every session that has published it,** not
+  just one. On 17 December one comment woke about ten sessions: each wrote the same fix on its
+  own branch, one opened a PR and another deployed without one. When a comment wakes you,
+  first check `list_sessions` and the `claude/*` branches pushed in the last few minutes. If
+  another session is already on it, stop and tell the owner; otherwise say in the thread that
+  you are taking it.
+- **Branches can't be deleted from a cloud session:** `git push --delete` and the GitHub API
+  both return 403. List the branches and let the owner delete them.
 
 - **Repo settings** (visibility, rename, description) can't be changed through the shell's
   GitHub proxy (403). Use the built-in browser, where the owner is signed in.
