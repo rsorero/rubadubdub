@@ -578,7 +578,7 @@ const LOCN=Object.fromEntries(LOCS.map(l=>[l[0],l[1]]));
 /* ---------- categories ----------
    What a product is (items.cat), apart from where it's kept (items.loc): one per item. A fixed list,
    plus the household's own, stored on the item as "x:" + its name. Items without one are "Not sorted". */
-const CATS=[['fruit','Fruit','#e8a13a'],['veg','Veg','#3a9d5d'],['herbs','Herbs and spices','#7a9a2e'],['meat','Meat','#c0453a'],['fish','Fish and seafood','#3b82c4'],
+const CATS=[['fruit','Fruit','#e8a13a'],['veg','Veg','#3a9d5d'],['fresh','Fresh herbs','#5cb85c'],['herbs','Spices and dried herbs','#9a7a2e'],['meat','Meat','#c0453a'],['fish','Fish and seafood','#3b82c4'],
   ['dairy','Dairy and eggs','#86bde3'],['bread','Bread and pastry','#c8932a'],['grains','Pasta, rice and grains','#d9b65c'],['canned','Canned and jarred','#a0705a'],
   ['sauces','Sauces, oils and condiments','#d0553f'],['baking','Baking','#b78bd0'],['breakfast','Breakfast and cereal','#e0b23a'],['snacks','Snacks and sweets','#d46a9a'],
   ['frozen','Frozen meals','#5fb0c9'],['drinks','Drinks','#2f9a9a'],['cleaning','Cleaning','#6b8fb0'],['laundry','Laundry','#8a7fc0'],['care','Personal care','#c07aa8'],
@@ -606,6 +606,8 @@ const CATRX=[['paper',/\b(baking paper|kitchen (paper|roll)|toilet (paper|roll)|
   ['breakfast',/\b(cereals?|muesli|granola|porridge|corn ?flakes|jam|marmalade)\b/],
   ['dairy',/\b(milk|yogh?urts?|cream(?! crackers)|cheeses?|butter|mozzarella|eggs?|kefir|philadelphia|skyr|custard|mousse|quark|ricotta|mascarpone|parmesan)\b/],
   ['sauces',/\b(sauces?|ketchup|mayo(nnaise)?|mustard|oils?|vinegar|dressing|pesto|tomato (paste|puree)|stock)\b/],
+  // a herb's name alone is the fresh bunch or pot; dried, ground or in flakes it's in the spice rack
+  ['fresh',/^(?!.*\b(dried|ground|powder|flakes|seeds?)\b).*\b(parsley|coriander|cilantro|basil|mint|dill|chives|rosemary|thyme|sage|tarragon|lemongrass)\b/],
   ['herbs',/\b(salt|black pepper|peppercorns|spices?|cumin|cinnamon|paprika|oregano|garam masala|curry powder|turmeric|nutmeg|thyme|rosemary|bay leaves|chilli flakes|coriander|parsley|basil|dill|mint|herbs?|seasoning)\b/],
   ['grains',/\b(rice|pasta|spaghetti|penne|pappardelle|fusilli|macaroni|noodles|couscous|quinoa|lentils|bulgur|lasagne|tagliatelle|gnocchi|oats)\b/],
   ['meat',/\b(chicken|beef|pork|lamb|turkey|ham|bacon|sausages?|burgers?|mince|chorizo|salami|steaks?|meatballs|duck|tenderloins?)\b/],
@@ -619,8 +621,8 @@ function catSel(id,cur,o={}){
   const own=ownCats();if(isCat(cur)&&!CATN[cur]&&!own.includes(cur))own.push(cur);
   const op=(k,l)=>'<option value="'+esc(k)+'"'+(k===(cur||'')?' selected':'')+'>'+esc(l)+'</option>';
   return'<select id="'+id+'" data-cat'+(o.f?' data-f="'+o.f+'"':'')+' aria-label="'+esc(o.label||'Category')+'">'+op('',o.none||'Not sorted')
-    +'<optgroup label="Food and drink">'+CATS.slice(0,15).map(c=>op(c[0],c[1])).join('')+'</optgroup>'
-    +'<optgroup label="Household">'+CATS.slice(15,19).map(c=>op(c[0],c[1])).join('')+'</optgroup>'
+    +'<optgroup label="Food and drink">'+CATS.slice(0,16).map(c=>op(c[0],c[1])).join('')+'</optgroup>'
+    +'<optgroup label="Household">'+CATS.slice(16,20).map(c=>op(c[0],c[1])).join('')+'</optgroup>'
     +(own.length?'<optgroup label="Your categories">'+own.map(k=>op(k,catLabel(k))).join('')+'</optgroup>':'')+op('other','Other')
     +(o.add?'<option value="+">New category…</option>':'')+'</select>'
     +(o.add?'<input id="'+id+'n" placeholder="Category name" maxlength="40" autocomplete="off" aria-label="New category name" hidden style="margin-top:6px">':'');
@@ -1163,7 +1165,7 @@ async function sortCats(){
 ${keys.map(k=>k+': '+catLabel(k)).join('\n')}
 Items (id | name | where it's kept | product name, if known):
 ${part.map(i=>i.id+' | '+i.name+' | '+LOCN[locOf(i)]+((S.info[i.id]||{}).fullName?' | '+S.info[i.id].fullName:'')).join('\n')}
-Pick the one category that fits each item best, by what the product is, not where it's kept: frozen peas are veg, ice cream is snacks, frozen meals are ready meals and frozen pizza. Fresh and dried herbs go in herbs. Use other only when nothing fits.
+Pick the one category that fits each item best, by what the product is, not where it's kept: frozen peas are veg, ice cream is snacks, frozen meals are ready meals and frozen pizza. Fresh herbs (a bunch, a pot or a packet of leaves from the fridge or veg drawer) go in fresh; dried herbs and spices go in herbs. Use other only when nothing fits.
 Reply with JSON only: {"items":[{"id":"","cat":""}]}`;
       const r=await SAMPLE(prompt,{modelTier:'quick',cache:false});
       const out=parseJSON(r.text);
@@ -1809,7 +1811,7 @@ For each product return:
 - qty: how many I have, in the unit below (count packs or pieces; for loose produce estimate kg)
 - unit: pc for single items (a bottle, tin, jar, bar), pack for multipacks and bags, kg or g for loose food, L or ml only if that's clearer
 - loc: where it's kept at home: produce, fridge, freezer, pantry, drinks, household
-- cat: what the product is, one of: ${catKeys().join(', ')} (by what it is, not where it's kept: frozen peas are veg, ice cream is snacks; other only when nothing fits)
+- cat: what the product is, one of: ${catKeys().join(', ')} (by what it is, not where it's kept: frozen peas are veg, ice cream is snacks, fresh herbs are fresh, dried herbs and spices are herbs; other only when nothing fits)
 - food: true for food and drink, false for toiletries, cleaning, kitchen paper etc.
 - barcode: digits or ""
 - photo: the number of the photo it's in
@@ -1866,7 +1868,7 @@ For each purchased line return:
 - unit: one of pc, pack, kg, g, L, ml
 - total: the line total in euros, as a number
 - loc: where it's kept at home: produce, fridge, freezer, pantry, drinks, household
-- cat: what the product is, one of: ${catKeys().join(', ')} (by what it is, not where it's kept: frozen peas are veg, ice cream is snacks; other only when nothing fits)
+- cat: what the product is, one of: ${catKeys().join(', ')} (by what it is, not where it's kept: frozen peas are veg, ice cream is snacks, fresh herbs are fresh, dried herbs and spices are herbs; other only when nothing fits)
 - food: true for food and drink, false for toiletries, cleaning, kitchen paper etc.
 - skip: true for deposits, bags, discounts and other non-products${images?`
 - part: the number of the ${images.length>1?'slice':'photo'} the line is in (1${images.length>1?' to '+images.length:''})
