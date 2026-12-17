@@ -18,8 +18,9 @@ This file adds where things stand, what's open, and what tripped us up before.
 - **Location** (city, usual shop) is the `settings/home` document, set on the Meals tab.
   It is never in code.
 - **Live version:** matches `main` (17 December 2026):
-  everything up to #23, which keeps Claude calls within the per-request image limit
-  (see "Image limit per Claude call" below). Before that, #21 brought product categories
+  everything up to #25, the Fresh herbs category (see "Product categories" below). Before
+  that, #23 kept Claude calls within the per-request image limit (see "Image limit per Claude
+  call" below), #21 brought product categories
   (issue #20), and #17 brought the Simple
   meals option, and #15 brought pack counting (#12),
   meal freshness (#13), sharing (#14) and who last edited (#15) on top of #11.
@@ -345,6 +346,8 @@ when this was built, so it follows the recommendations there:
   17 December 2026; that category became "Spices and dried herbs", keeping its key `herbs`.
   A herb's name alone (coriander, basil…) is guessed as fresh, with "dried", "ground" or
   "flakes" as the spice. Items sorted before the split stay under the spices until moved.
+  Deployed with PR #25; the owner's two fresh herbs sorted before the split (Coriander,
+  Cilantro) were then moved to `fresh` with `db_write` (merge, `ifVersion`).
 - **Sorting existing items:** while any item has no category, the category view starts with "N items
   have no category yet" and a *Sort into categories* button (also in the filter sheet), see
   `sortCats()`.
@@ -476,7 +479,9 @@ when this was built, so it follows the recommendations there:
   from `tests/fixtures/state.json`. Don't put "Rubadubdub" in its title, so the deploy search
   still finds one match. Delete it once the owner approves.
 
-- **Parallel sessions.** Several sessions may work on the app at once, and the live page can
+- **Parallel sessions.** A comment on the app can wake several sessions at once, and each may
+  write its own fix (on 17 December about ten fixed the receipt image limit; the owner picked
+  #23). Before building a fix for a comment, check open PRs and recent `main`. Several sessions may work on the app at once, and the live page can
   come from a branch that isn't merged yet. Before deploying, compare the live page with
   `main` and with the open `ccr-*`/`claude/*` branches (`Artifact` `read`, then `diff` against
   `git show <branch>:app/index.html`; only the wrapper skeleton lines should differ). If
