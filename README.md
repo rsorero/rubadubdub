@@ -25,6 +25,9 @@ docs/setup.md."* Details in [docs/setup.md](docs/setup.md).
 - **Meals**: one meal or several days, built from what's in stock (perishables first),
   limited to the kitchen equipment you tick (custom appliances too), with a nutrition focus.
   Shows nutrition per serving and per day, and a simple recipe.
+  - **A dish**: name what you want to make (or paste a recipe) and get the recipe plus a
+    shopping list to tick, minus what's already in the kitchen. Also reached from "Shop for a
+    dish" on the List tab.
   - **Tweak** a meal: remove, add or resize ingredients, or ask for adjustments (more
     protein, fewer calories…). Changes are kept to a minimum, and in a multi-day plan the
     other uncooked meals are rebalanced only where needed.

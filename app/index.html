@@ -275,6 +275,9 @@ details.opts .g3:first-of-type label.f{margin-top:4px}
 .dayt b{color:var(--ink)}
 .ing{list-style:none;padding:0;margin:4px 0 8px}.ing li{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px solid var(--line)}
 .ing li span:last-child{color:var(--mut);text-align:right}
+.dp{display:flex;align-items:center;gap:12px;min-height:48px;padding:6px 0;border-bottom:1px solid var(--line);cursor:pointer}
+.dp input{width:22px;height:22px;min-height:0;accent-color:var(--leaf2);flex:none}
+.dp span{min-width:0;overflow-wrap:anywhere}.dp small{display:block;color:var(--mut);font-size:13px}
 .tw{display:grid;grid-template-columns:minmax(0,1fr) 110px 44px;gap:6px;align-items:center;padding:4px 0;border-bottom:1px solid var(--line)}
 .tw input{min-height:40px;padding:6px 10px}
 .tw small{display:block;color:var(--mut);font-size:12px}
@@ -499,13 +502,14 @@ details.hsum[open]>summary::after{content:"Hide"}
     <input class="search" id="sq" type="search" placeholder="Find or add to the list" autocomplete="off" aria-label="Find or add to the list" maxlength="80">
     <div id="sadd" hidden></div>
     <div class="filt multi" id="sfilt" aria-label="Filter by shop" hidden></div>
+    <button type="button" class="ghost wide" id="sdish" style="margin-top:10px">Shop for a dish</button>
     <div id="slist"></div>
     <div id="sugg"></div>
   </section>
 
   <section id="v-meals" hidden>
     <h2>Plan meals</h2>
-    <div class="seg" id="pmode"><button type="button" data-m="one" class="on">One meal</button><button type="button" data-m="multi">Several days</button></div>
+    <div class="seg" id="pmode"><button type="button" data-m="one" class="on">One meal</button><button type="button" data-m="multi">Several days</button><button type="button" data-m="dish">A dish</button></div>
     <div id="oneopts">
       <label class="f">Which meal</label>
       <div class="seg" id="pslot"><button type="button" data-s="breakfast">Breakfast</button><button type="button" data-s="lunch">Lunch</button><button type="button" data-s="dinner" class="on">Dinner</button><button type="button" data-s="snack">Snack</button></div>
@@ -522,14 +526,20 @@ details.hsum[open]>summary::after{content:"Hide"}
         <label class="chk"><input type="checkbox" value="snack"> Snack</label>
       </div>
     </div>
+    <div id="dishopts" hidden>
+      <label class="f" for="pdish">What do you want to make?</label>
+      <textarea id="pdish" rows="2" maxlength="4000" placeholder="e.g. Lasagne, or paste a recipe"></textarea>
+      <label class="f" for="pdsv">Servings</label><input id="pdsv" type="number" min="1" max="12" value="2" style="max-width:120px">
+      <p class="cov" style="margin:8px 0 0">You get the recipe and what to buy for it, minus what’s already in your kitchen.</p>
+    </div>
     <details class="opts" id="popts">
       <summary><span>Options</span><small id="poptsum"></small></summary>
-    <div class="g3">
+    <div class="g3" data-plan>
       <div><label class="f" for="psv">Servings</label><input id="psv" type="number" min="1" max="12" value="2"></div>
       <div><label class="f" for="ptime">Time</label><select id="ptime"><option value="0">Any</option><option value="20">20 min</option><option value="40" selected>40 min</option><option value="60">1 hour</option><option value="simple">Simple</option></select></div>
       <div><label class="f" for="puse">Shopping</label><select id="puse"><option value="strict">Only mine</option><option value="mostly" selected>Few extras</option><option value="open">Shop freely</option></select></div>
     </div>
-    <div class="g3" style="grid-template-columns:minmax(0,1fr)">
+    <div class="g3" data-plan style="grid-template-columns:minmax(0,1fr)">
       <div><label class="f" for="pfocus">Nutrition focus</label><select id="pfocus"><option value="balanced">Balanced</option><option value="protein">High protein</option><option value="lowcal">Lighter (fewer calories)</option><option value="lowcarb">Lower carb</option><option value="fibre">More veg and fibre</option></select></div>
     </div>
     <label class="f">Kitchen I can use</label>
@@ -2261,12 +2271,16 @@ const NKN={kcal:['Energy','kcal'],protein:['Protein','g'],carbs:['Carbohydrate',
 const SLOTI={breakfast:0,lunch:1,dinner:2,snack:3};
 const TWEAKS=[['protein','More protein'],['lowcal','Fewer calories'],['lowfat','Less fat'],['lowsugar','Less sugar'],['lowsalt','Less salt'],['veg','More veg'],['vegetarian','Vegetarian'],['quicker','Quicker'],['simpler','Simpler'],['different','A different dish']];
 const P0=pref('plan')||{};let pmode=P0.mode||'one',pslot=P0.slot||'dinner',pkit=Array.isArray(P0.kit)?P0.kit:KITP.home.slice();
-['psv','ptime','puse','pnote','pdays','pfocus'].forEach(k=>{if(P0[k]!=null)$('#'+k).value=P0[k]});
+['psv','ptime','puse','pnote','pdays','pfocus','pdish','pdsv'].forEach(k=>{if(P0[k]!=null)$('#'+k).value=P0[k]});
 if(P0.slots)for(const c of document.querySelectorAll('#pslots input'))c.checked=P0.slots.includes(c.value);
 function syncSeg(){
   for(const b of document.querySelectorAll('#pmode button'))b.classList.toggle('on',b.dataset.m===pmode);
   for(const b of document.querySelectorAll('#pslot button'))b.classList.toggle('on',b.dataset.s===pslot);
-  $('#oneopts').hidden=pmode!=='one';$('#multiopts').hidden=pmode==='one';
+  const dish=pmode==='dish';
+  $('#oneopts').hidden=pmode!=='one';$('#multiopts').hidden=pmode!=='multi';$('#dishopts').hidden=!dish;
+  // the dish decides time, shopping and nutrition, and has its own servings field
+  for(const el of document.querySelectorAll('#popts [data-plan]'))el.hidden=dish;
+  $('#pgo').textContent=dish?'Get recipe and shopping list':'Suggest meals';
 }
 syncSeg();
 const homeWhere=()=>{const w=(S.settings.home||{}).where;return typeof w==='string'?w.trim().slice(0,80):''};
@@ -2274,6 +2288,7 @@ const homeText=()=>homeWhere()?' ('+homeWhere()+')':'';
 $('#pwhere').addEventListener('change',e=>{const w=e.target.value.trim().slice(0,80);if(w===homeWhere())return;put('settings',{...(S.settings.home||{}),id:'home',where:w});toast(w?'Saved':'Cleared')});
 function optSum(){
   const el=$('#poptsum');if(!el)return;const sel=id=>{const x=$('#'+id);return x.options[x.selectedIndex]?x.options[x.selectedIndex].text:''};
+  if(pmode==='dish'){const n=$('#pnote').value.trim();el.textContent=n?'kitchen, '+n:'kitchen, allergies, notes';return}
   const sv=Math.max(1,Math.min(12,num($('#psv').value)||2)),tv=$('#ptime').value;
   el.textContent=[sv+(sv>1?' servings':' serving'),tv==='simple'?'simple':+tv?sel('ptime'):'any time',sel('puse').toLowerCase(),FOCUSN[$('#pfocus').value].toLowerCase()].join(', ');
 }
@@ -2303,9 +2318,10 @@ $('#pkitf').addEventListener('submit',e=>{
   else{put('settings',{...(S.settings.kitchen||{}),id:'kitchen',custom:[...customKit(),n]});pkit=[...pkit,n];drawKit()}
   $('#pkitn').value='';$('#pkitf').hidden=true;
 });
-$('#pmode').addEventListener('click',e=>{const m=e.target.dataset.m;if(m){pmode=m;syncSeg()}});
+$('#pmode').addEventListener('click',e=>{const m=e.target.dataset.m;if(m){pmode=m;syncSeg();optSum()}});
 $('#pslot').addEventListener('click',e=>{const s=e.target.dataset.s;if(s){pslot=s;syncSeg()}});
-$('#pgo').addEventListener('click',genPlan);
+$('#pgo').addEventListener('click',()=>pmode==='dish'?genDish():genPlan());
+$('#sdish').addEventListener('click',()=>{pmode='dish';syncSeg();optSum();location.hash='#meals';setTimeout(()=>$('#pdish').focus(),60)});
 
 function kitText(kit){
   const hot=(kit||[]).filter(k=>k!=='fridge');
@@ -2349,11 +2365,13 @@ const RULES=`- Respect my notes strictly, including allergies and intolerances. 
 // "Simple" in the Time options: about effort, not portion size (that's what Snack is for)
 const SIMPLE=`- SIMPLE MEALS: keep every meal as simple as possible, the kind of thing you make without thinking, like eggs on toast, beans on toast, a cheese toastie, pasta with butter and parmesan, or yoghurt with fruit and granola. At most about 5 ingredients besides salt, pepper and oil; 2 to 4 short steps (this replaces the 3 to 7 above); one pan, pot or toaster at most, or no cooking; basic techniques only; ready in about 15 minutes with little washing up. Simple means little effort, not a small portion: serve a normal amount for the meal.`;
 function normIng(u){const o={amount:String(u.amount||'').slice(0,80),grams:Math.max(0,num(u.grams))};if(Array.isArray(u.n100)&&u.n100.length>=2)o.n=u.n100.slice(0,8).map(x=>x==null||x===''?null:Math.max(0,num(x)));return o}
+// extras on an ingredient to buy for a chosen dish: how much to pick up in the shop, and whether it's a basic most kitchens have
+const buyX=b=>({...(b.shop?{shop:String(b.shop).slice(0,40)}:{}),...(b.basic===true?{basic:true}:{})});
 function normMeal(m,d){
   return{day:Math.max(1,num(m.day)||d.day||1),slot:SLOTN[m.slot]?m.slot:(d.slot||'dinner'),title:String(m.title||d.title||'Meal'),summary:String(m.summary||''),time_min:num(m.time_min),servings:num(m.servings)||d.servings||2,
     equipment:(Array.isArray(m.equipment)?m.equipment:[]).map(String).slice(0,6),
     uses:(Array.isArray(m.uses)?m.uses:[]).filter(u=>u&&S.items[u.id]).map(u=>({id:u.id,name:S.items[u.id].name,qty_used:Math.max(0,num(u.qty_used)),...normIng(u)})),
-    buy:d.noBuy?[]:(Array.isArray(m.buy)?m.buy:[]).filter(b=>b&&b.name).map(b=>({name:String(b.name).slice(0,80),...normIng(b)})),
+    buy:d.noBuy?[]:(Array.isArray(m.buy)?m.buy:[]).filter(b=>b&&b.name).map(b=>({name:String(b.name).slice(0,80),...normIng(b),...buyX(b)})),
     steps:(Array.isArray(m.steps)?m.steps:[]).map(String).slice(0,12),cooked:false,change:m.change?String(m.change).slice(0,160):'',
     ...(d.opts?{rank:Math.max(1,Math.round(num(m.rank))||d.rank||1),why:String(m.why||'').slice(0,160)}:{})};
 }
@@ -2422,26 +2440,104 @@ ${simple?SIMPLE+'\n':''}${multi?'':`- These are ${NOPT} alternatives, not a plan
     if(!multi){meals=meals.slice(0,NOPT).map(x=>({...x,day:1,slot:slots[0]})).sort((a,b)=>a.rank-b.rank);meals.forEach((x,i)=>x.rank=i+1)}
     if(!meals.length)throw{message:'No meals came back. Try again.'};
     const plan={id:uid('p'),title:String(out.title||(multi?days+'-day plan':SLOTN[slots[0]]+' ideas')),multi,...(multi?{}:{opts:true}),t:Date.now(),meals,kit:pkit.slice(),focus,note,useM,...(simple?{simple:true}:{})};
-    put('plans',plan);curPlan=plan.id;logEv('planned',{planId:plan.id,name:plan.title,qty:meals.length});
-    const old=Object.values(S.plans).sort((a,b)=>b.t-a.t).slice(15);for(const p of old)del('plans',p.id);
-    status($('#pstat'),'');schedule();
-    setTimeout(()=>$('#pout').scrollIntoView({behavior:'smooth',block:'start'}),60);
+    showPlan(plan);
   }catch(e){status($('#pstat'),aiErr(e))}
   busyAI=false;$('#pgo').disabled=false;
 }
 
+function showPlan(plan){
+  put('plans',plan);curPlan=plan.id;logEv('planned',{planId:plan.id,name:plan.title,qty:plan.meals.length});
+  const old=Object.values(S.plans).sort((a,b)=>b.t-a.t).slice(15);for(const p of old)del('plans',p.id);
+  status($('#pstat'),'');schedule();
+  setTimeout(()=>$('#pout').scrollIntoView({behavior:'smooth',block:'start'}),60);
+}
+
+/* a dish the person already has in mind: its recipe, and a shopping list to check against the kitchen */
+const DISHSHAPE=sv=>MEALSHAPE(sv).replace('"buy":[{"name":"","amount":"",','"buy":[{"name":"","amount":"amount in the recipe, e.g. 3 tbsp","shop":"1 pc","basic":false,');
+const DISHBUY=`- "uses" is for kitchen items the dish needs, only as much as I have. If I have some but not enough, put what I have in "uses" and only the missing amount in "buy", under the kitchen item's own name.
+- "buy" lists every other ingredient, by its plain shop name. "shop" is how much to pick up, as sold, always one number and one of pc, pack, g, kg, ml, L: e.g. "1 pc" for a bottle, jar or tin, "1 pack", "400 g".
+- "basic" is true only for things most kitchens already have, such as oil, vinegar, flour, sugar, dried herbs and spices; false for everything else.`;
+async function genDish(){
+  if(!SAMPLE){status($('#pstat'),'Recipes need Claude. Open the app on claude.ai.');return}
+  if(busyAI)return;
+  const dish=$('#pdish').value.trim().slice(0,4000);
+  if(!dish){status($('#pstat'),'Type the dish you want to make.');$('#pdish').focus();return}
+  const sv=Math.max(1,Math.min(12,num($('#pdsv').value)||2)),note=$('#pnote').value.trim();
+  pref('plan',{...(pref('plan')||{}),mode:'dish',pdish:dish,pdsv:sv,pnote:note,kit:pkit});
+  busyAI=true;$('#pgo').disabled=true;status($('#pstat'),'Writing the recipe and checking your kitchen…',true);
+  const prompt=`I know which dish I want to make. Write its recipe and work out what I need to buy${homeText()}. Today is ${today()}.
+THE DISH I WANT (a name, a description or a full recipe):
+${dish}
+
+MY KITCHEN (${INVHEAD}):
+${invLines(foodNow())||'(empty)'}
+Always available without listing: salt, black pepper, water.
+
+Servings: ${sv}.
+Kitchen equipment: ${kitText(pkit)}
+My notes: ${note||'none'}
+
+RULES
+- Make the dish I asked for, properly. The dish decides the ingredients, not my kitchen: don't swap or drop an ingredient just because I don't have it, and don't add things only because I do. If I pasted a recipe, follow it and scale it to the servings.
+- Use a kitchen item only when it is really the same ingredient or works just as well.
+- If my notes rule out an ingredient, use the closest substitute and say so in "summary". If the usual equipment is missing, adapt the method.
+- If I name several dishes, treat them as one meal.
+${DISHBUY}
+${RULES}
+- For this dish, up to 10 steps are fine if it needs them.
+Reply with JSON only, with exactly one meal:
+{"meals":[${DISHSHAPE(sv)}]}`;
+  try{
+    const r=await SAMPLE(prompt,{modelTier:'default',cache:false});
+    const out=parseJSON(r.text),x=(Array.isArray(out.meals)?out.meals:[])[0];
+    const m=x&&normMeal(x,{servings:sv});
+    if(!m||!(m.uses.length+m.buy.length))throw{message:'No recipe came back. Try again, or describe the dish in other words.'};
+    m.day=1;const fav=Object.values(S.favs).find(f=>norm(f.title)===norm(m.title));if(fav)m.favId=fav.id;
+    const plan={id:uid('p'),title:m.title,multi:false,dish:true,t:Date.now(),meals:[m],kit:pkit.slice(),note,useM:'open'};
+    showPlan(plan);
+    // go straight to the shopping list, unless the person has moved on to something else meanwhile
+    if(cur==='meals'&&$('#sheet').hidden)openDishList(plan.id,0);
+  }catch(e){status($('#pstat'),aiErr(e))}
+  busyAI=false;$('#pgo').disabled=false;
+}
+const useShort=u=>{const it=S.items[u.id];return!it||(+it.qty||0)<u.qty_used-1e-9};
+const dishList=(p,m)=>!!p.dish||m.buy.some(b=>b.shop||b.basic);
+const onListName=n=>{const it=findItem(n);return it?onList(it):shop().some(s=>!s.done&&norm(s.name)===norm(n))};
+// tick what to buy for a dish: missing things start ticked; basics and what's in the kitchen don't
+function openDishList(pid,k){
+  const p=S.plans[pid],m=p&&p.meals[k];if(!m)return;
+  const rows=[...m.buy.map(b=>({g:b.basic?1:0,name:b.name,amount:b.amount,add:{amount:b.shop||b.amount},sub:b.shop&&b.shop!==b.amount?[b.shop,b.amount?'recipe uses '+b.amount:'']:[b.amount]})),
+    ...m.uses.map(u=>{const it=S.items[u.id],sh=useShort(u);return{g:sh?0:2,name:it?it.name:u.name,add:{itemId:it?it.id:null,amount:u.amount},
+      sub:[u.amount?'recipe uses '+u.amount:'',it?(+it.qty>0?'you have '+fq(it.qty)+' '+it.unit:'you’re out'):'no longer in your pantry']}})];
+  for(const x of rows){x.listed=x.add.itemId?onList(S.items[x.add.itemId]):onListName(x.name);x.on=x.g===0&&!x.listed}
+  const grp=(g,l)=>{const h=rows.map((x,i)=>x.g!==g?'':'<label class="dp"><input type="checkbox" data-i="'+i+'"'+(x.on?' checked':'')+(x.listed?' disabled':'')+'><span>'+esc(x.name)+'<small>'+esc([x.listed?'already on the list':'',...x.sub].filter(Boolean).join(' · '))+'</small></span></label>').join('');return h?'<div class="lbl" style="margin-top:16px">'+l+'</div>'+h:''};
+  const s=sheet('<h2>Shopping for '+esc(m.title)+'</h2><p class="mut" style="margin-top:-6px">Serves '+fq(m.servings)+'. Tick what you want on your list.</p>'
+    +(rows.some(x=>x.g===0)?'':'<p class="cov">You have everything'+(rows.some(x=>x.g===1)?', except perhaps the basics below':'')+'.</p>')
+    +grp(0,'To buy')+grp(1,'Basics: tick any you’re out of')+grp(2,'Already in your kitchen')
+    +'<div class="acts"><button type="button" class="ghost" id="dpx">See recipe</button><button type="button" class="pri" id="dpgo"></button></div>');
+  const go=s.querySelector('#dpgo'),upd=()=>{const n=rows.filter(x=>x.on).length;go.disabled=!n;go.textContent=n?'Add '+n+' to the list':'Nothing ticked'};upd();
+  if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();
+  s.querySelectorAll('.dp input').forEach(c=>c.onchange=()=>{rows[+c.dataset.i].on=c.checked;upd()});
+  s.querySelector('#dpx').onclick=()=>{closeSheet();const d=$('#pout article[data-k="'+k+'"] details.m');if(d)d.open=true};
+  go.onclick=()=>{
+    const add=rows.filter(x=>x.on);for(const x of add)addToList(x.name,{...x.add,note:'for '+m.title});
+    closeSheet();toast(add.length+' added to the shopping list',[['See list',()=>{location.hash='#list'}]]);
+  };
+}
+
 function mealHTML(p,m,k){
   const N=mealNut(m);
-  const short=m.uses.filter(u=>{const it=S.items[u.id];return!m.cooked&&(!it||(+it.qty||0)<u.qty_used-1e-9)});
+  const short=m.uses.filter(u=>!m.cooked&&useShort(u)),dl=dishList(p,m);
   const uses=m.uses.map(u=>{const it=S.items[u.id],sh=short.includes(u),x=!m.cooked&&it&&expState(it),xt=x&&x.n<=1?x.short:'',xp=x&&x.n<0;
     return'<span class="chip'+(sh||xp?' need':'')+'">'+esc(it?it.name:u.name)+(u.amount?' <small>'+esc(u.amount)+'</small>':'')+(sh?' <small>· short</small>':'')+(xt?' <small>· '+esc(xt.toLowerCase())+'</small>':'')+'</span>'}).join('');
-  const buy=m.buy.map(b=>'<span class="chip need">'+esc(b.name)+(b.amount?' <small>'+esc(b.amount)+'</small>':'')+'</span>').join('');
+  const buyChips=a=>a.map(b=>'<span class="chip'+(b.basic?'':' need')+'">'+esc(b.name)+(b.amount?' <small>'+esc(b.amount)+'</small>':'')+'</span>').join('');
+  const basics=m.buy.filter(b=>b.basic),buy=buyChips(m.buy.filter(b=>!b.basic)),basic=buyChips(basics);
   const unlisted=m.buy.filter(b=>!shop().some(s=>!s.done&&norm(s.name)===norm(b.name))).length;
-  const ing=[...m.uses.map(u=>[S.items[u.id]?S.items[u.id].name:u.name,u.amount,'']),...m.buy.map(b=>[b.name,b.amount,'to buy'])];
+  const ing=[...m.uses.map(u=>[S.items[u.id]?S.items[u.id].name:u.name,u.amount,'']),...m.buy.map(b=>[b.name,b.amount,b.basic?'basic':'to buy'])];
   const isFav=!!(m.favId&&S.favs[m.favId]);
-  const need=m.buy.length+short.length;
+  const need=m.buy.length-basics.length+short.length;
   const facts=[p.opts&&m.rank?(m.rank===1?'<span class="best">Best match</span>':'Option '+m.rank):'',N.ok?'<b>'+Math.round(N.per.kcal||0)+'</b> kcal':'',
-    m.cooked?'Cooked':need?need+' to buy':'All in your kitchen'].filter(Boolean).join(' · ');
+    m.cooked?'Cooked':need?need+' to buy':basics.length?'Only basics to check':'All in your kitchen'].filter(Boolean).join(' · ');
   return'<article class="card mcard" data-k="'+k+'"><details class="mc" data-key="'+esc(p.id)+'-m'+k+'"><summary><div>'
    +'<div class="mh"><span class="mhl"><span class="tag">'+(p.multi?'Day '+m.day+' · ':'')+esc(SLOTN[m.slot]||m.slot)+'</span><span>'+(m.time_min?fq(m.time_min)+' min · ':'')+'serves '+fq(m.servings)+'</span></span>'
    +'<span class="mhi">'+shIcon('data-a="share"',m.title)+'<button type="button" class="star'+(isFav?' on':'')+'" data-a="fav" aria-pressed="'+isFav+'" aria-label="'+(isFav?'Remove from favourites':'Save to favourites')+'" title="'+(isFav?'In favourites':'Save to favourites')+'">'+(isFav?'★':'☆')+'</button></span></div>'
@@ -2450,7 +2546,7 @@ function mealHTML(p,m,k){
    +(m.summary?'<p>'+esc(m.summary)+'</p>':'')+(m.change&&!m.cooked?'<p class="chg">Updated: '+esc(m.change)+'</p>':'')
    +'<div class="msec">'+(N.ok?'<div class="lbl">Per serving</div>'+nutLine(N.per)
      :'<p class="cov" style="margin-top:10px">No nutrition figures for this meal yet. Tweak it to add them.</p>')+'</div>'
-   +(uses||buy?'<div class="msec">'+(uses?'<div class="lbl">From your kitchen</div><div>'+uses+'</div>':'')+(buy?'<div class="lbl">To buy</div><div>'+buy+'</div>':'')+'</div>':'')
+   +(uses||buy||basic?'<div class="msec">'+(uses?'<div class="lbl">From your kitchen</div><div>'+uses+'</div>':'')+(buy?'<div class="lbl">To buy</div><div>'+buy+'</div>':'')+(basic?'<div class="lbl">Basics to check</div><div>'+basic+'</div>':'')+'</div>':'')
    +'<div class="msec" style="padding-top:2px">'
    +'<details class="m" data-key="'+esc(p.id)+'-r'+k+'"><summary>Recipe</summary><div class="mb">'
      +'<ul class="ing">'+ing.map(([n,a,t])=>'<li><span>'+esc(n)+'</span><span>'+esc([a,t].filter(Boolean).join(' · '))+'</span></li>').join('')+'</ul>'
@@ -2458,7 +2554,7 @@ function mealHTML(p,m,k){
      +(m.equipment&&m.equipment.length?'<p class="cov">Uses: '+esc(m.equipment.map(KITN).join(', '))+'</p>':'')+'</div></details>'
    +(N.ok?'<details class="m" data-key="'+esc(p.id)+'-n'+k+'"><summary>Nutrition details</summary><div class="mb">'+nutTable(N.per)+'<p class="cov">'+covText(N)+'</p></div></details>':'')
    +'</div>'
-   +'<div class="acts">'+(m.buy.length&&!m.cooked?'<button type="button" class="ghost" data-a="buy"'+(unlisted?'':' disabled')+'>'+(unlisted?'Add '+unlisted+' to list':'On the list')+'</button>':'')
+   +'<div class="acts">'+(dl&&!m.cooked?'<button type="button" class="ghost" data-a="dishlist">Shopping list</button>':m.buy.length&&!m.cooked?'<button type="button" class="ghost" data-a="buy"'+(unlisted?'':' disabled')+'>'+(unlisted?'Add '+unlisted+' to list':'On the list')+'</button>':'')
    +(m.cooked?'':'<button type="button" class="ghost" data-a="tweak">Tweak</button>')
    +'<button type="button" data-a="cook"'+(m.cooked?' disabled':' class="pri"')+'>'+(m.cooked?'Cooked ✓':'Cooked it')+'</button></div></div></details></article>';
 }
@@ -2501,6 +2597,7 @@ $('#pout').addEventListener('click',e=>{
   if(a==='allbuy'){let n=0;for(const m of p.meals)if(!m.cooked)for(const x of m.buy)if(addToList(x.name,{amount:x.amount,note:'for '+m.title}))n++;toast(n+' added to the shopping list');return}
   const k=+b.closest('article').dataset.k,m=p.meals[k];
   if(a==='buy'){let n=0;for(const x of m.buy)if(addToList(x.name,{amount:x.amount,note:'for '+m.title}))n++;toast(n+' added to the shopping list')}
+  if(a==='dishlist')openDishList(p.id,k);
   if(a==='tweak')openTweak(p.id,k);
   if(a==='share')shareMeal(m);
   if(a==='fav'){
@@ -2522,7 +2619,7 @@ $('#pout').addEventListener('click',e=>{
 function favFromMeal(m){
   return{id:uid('f'),title:m.title,summary:m.summary||'',slot:m.slot,servings:m.servings,time_min:m.time_min||0,equipment:(m.equipment||[]).slice(),
     uses:m.uses.map(u=>({id:u.id,name:S.items[u.id]?S.items[u.id].name:u.name,amount:u.amount,qty_used:u.qty_used,grams:u.grams||0,...(u.n?{n:u.n.slice()}:{})})),
-    buy:m.buy.map(b=>({name:b.name,amount:b.amount,grams:b.grams||0,...(b.n?{n:b.n.slice()}:{})})),
+    buy:m.buy.map(b=>({name:b.name,amount:b.amount,grams:b.grams||0,...(b.n?{n:b.n.slice()}:{}),...buyX(b)})),
     steps:m.steps.slice(),saved:Date.now(),cookedCount:m.cooked?1:0,lastCooked:m.cooked?today():''};
 }
 function favAvail(f){
@@ -2718,7 +2815,7 @@ async function applyTweak(){
   const any=removed.length||changed.length||added.length||adj.length||tw.note.trim()||svChange;
   const req=any?[removed.length?'- Remove: '+removed.join('; '):'',changed.length?'- Change amounts: '+changed.join('; '):'',added.length?'- Add: '+added.join('; '):'',svChange?'- Servings: '+tw.sv:'',adj.length?'- Adjust: '+adj.join(', '):'',tw.note.trim()?'- Also: '+tw.note.trim():''].filter(Boolean).join('\n')
     :'- No changes to the dish. Return it as it is, with grams and n100 filled in for every ingredient.';
-  const full=x=>({title:x.title,summary:x.summary,time_min:x.time_min,servings:x.servings,equipment:x.equipment||[],uses:x.uses.map(u=>({id:u.id,amount:u.amount,qty_used:u.qty_used,grams:u.grams||0})),buy:x.buy.map(b=>({name:b.name,amount:b.amount,grams:b.grams||0})),steps:x.steps});
+  const full=x=>({title:x.title,summary:x.summary,time_min:x.time_min,servings:x.servings,equipment:x.equipment||[],uses:x.uses.map(u=>({id:u.id,amount:u.amount,qty_used:u.qty_used,grams:u.grams||0})),buy:x.buy.map(b=>({name:b.name,amount:b.amount,grams:b.grams||0,...buyX(b)})),steps:x.steps});
   const plan=p.meals.map((x,i)=>x.cooked?{k:i,day:x.day,slot:x.slot,cooked:true,title:x.title,uses:x.uses.map(u=>({id:u.id,qty_used:u.qty_used}))}:{k:i,day:x.day,slot:x.slot,...full(x)});
   const prompt=`You are adjusting a home-cooking meal plan made from my kitchen${homeText()}. Today is ${today()}.
 MY KITCHEN NOW (${INVHEAD}):
@@ -2739,8 +2836,8 @@ Change as little as possible: keep the same dish, title, summary, ingredients, a
 ${others.length?`You may also change the other uncooked meals (k = ${others.join(', ')}), but only where needed: to keep each kitchen item's total qty_used across the plan within what I have, to avoid repeating the changed dish or its main protein on the same day, or to keep the plan's nutrition in line with the focus. Change those meals as little as possible too, and return only the meals you changed.`:'Do not change any other meal.'}
 
 RULES
-${RULES}${p.simple?'\n'+SIMPLE:''}
-Reply with JSON only: {"meals":[{"k":${tw.k},"change":"what changed, in a few words", ...all meal fields as in ${MEALSHAPE(tw.sv)}}]}. Every returned meal has "k" and "change", and all its fields in full.`;
+${RULES}${p.simple?'\n'+SIMPLE:''}${p.dish?'\n'+DISHBUY:''}
+Reply with JSON only: {"meals":[{"k":${tw.k},"change":"what changed, in a few words", ...all meal fields as in ${p.dish?DISHSHAPE(tw.sv):MEALSHAPE(tw.sv)}}]}. Every returned meal has "k" and "change", and all its fields in full.`;
   busyAI=true;const go=$('#twgo');if(go)go.disabled=true;status($('#twst'),'Updating the recipe…',true);
   try{
     const r=await SAMPLE(prompt,{modelTier:others.length>3?'complex':'default',cache:false});

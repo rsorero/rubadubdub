@@ -136,12 +136,15 @@ it, the line is added on top as usual. Line amounts are converted to the item's 
 Deleting a receipt record leaves its photo in the asset store, so Undo keeps working.
 
 ## plans/{id}
-`{title, multi, opts?, t, kit[], focus, note, useM, meals[]}`. Each meal:
+`{title, multi, opts?, dish?, t, kit[], focus, note, useM, meals[]}`. Each meal:
 `{day, slot, title, summary, time_min, servings, equipment[], uses[{id,name,amount,qty_used,grams,n[8]}],
-buy[{name,amount,grams,n[8]}], steps[], cooked, change, favId?, rank?, why?}`.
+buy[{name,amount,grams,n[8],shop?,basic?}], steps[], cooked, change, favId?, rank?, why?}`.
 `opts: true` marks a one-meal request: its meals are alternatives (three, ranked best first by
 Claude, `rank` 1 = best, `why` = one line on the ranking), not a plan. They count as one meal to
 cook in the header until one is cooked, and tweaking one never changes the others.
+`dish: true` marks a dish the person asked for by name ("A dish" on the Meals tab). Its `buy`
+entries can also have `shop` (how much to pick up, e.g. "1 pack", used as the list amount) and
+`basic: true` (oil, spices and the like: left unticked in the shopping sheet).
 `n` = Claude's estimate per 100 g: [kcal, protein, carbs, sugars, fat, sat, fibre, salt].
 The app keeps the 15 newest plans.
 
