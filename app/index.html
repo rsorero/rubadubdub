@@ -303,6 +303,14 @@ section>.hrow2:first-child{margin-top:4px}
 #pout>.hrow2:first-child{margin-top:22px}
 .shb{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 12px 0 10px;border-radius:999px;border:1.5px solid var(--line);background:none;color:var(--leaf2);font-size:14px}
 .shb svg,.shi svg{width:18px;height:18px;flex:none}
+.hpills{display:flex;gap:8px;flex-wrap:wrap;margin-left:auto}
+.shb[aria-pressed=true]{background:var(--leaf2);border-color:var(--leaf2);color:var(--bg);font-weight:700}
+/* reorder mode: an up and a down arrow on each open row and each shop heading */
+.mvb{display:flex;flex:none;margin-left:auto}
+.mvb .star{display:inline-grid;place-items:center;min-width:44px;color:var(--leaf2)}
+.mvb .star:disabled{opacity:.3}
+.mvb svg{width:22px;height:22px}
+.shopgrp .mvb .star{min-height:36px}
 /* a card's top line: tag and time on the left (they wrap on narrow cards), Share and the star
    kept together at the right */
 .mhl{display:flex;flex-wrap:wrap;align-items:center;gap:2px 10px;min-width:0}
@@ -495,7 +503,7 @@ details.hsum[open]>summary::after{content:"Hide"}
   </section>
 
   <section id="v-list" hidden>
-    <div class="hrow2"><h2>Shopping list</h2><button type="button" class="shb" id="sshare" hidden><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3M7 8l5-5 5 5"/><path d="M5 13v7h14v-7"/></svg>Share</button></div>
+    <div class="hrow2"><h2>Shopping list</h2><span class="hpills"><button type="button" class="shb" id="sord" aria-pressed="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 20V5M4 9l4-4 4 4M16 4v15M12 15l4 4 4-4"/></svg><span>Reorder</span></button><button type="button" class="shb" id="sshare" hidden><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3M7 8l5-5 5 5"/><path d="M5 13v7h14v-7"/></svg>Share</button></span></div>
     <input class="search" id="sq" type="search" placeholder="Find or add to the list" autocomplete="off" aria-label="Find or add to the list" maxlength="80">
     <div id="sadd" hidden></div>
     <div class="filt multi" id="sfilt" aria-label="Filter by shop" hidden></div>
@@ -2117,6 +2125,40 @@ const shopOf=s=>ownStore(s);
 // shop filter: any number of shops; anywhere entries show under every choice
 let listF=new Set();
 const inView=s=>!listF.size||!shopOf(s)||listF.has(shopOf(s));
+// the list's order: entries by ord (before any move, when they were added, so new ones land at the
+// bottom); shop groups by settings/listorder, where '' is Anywhere. A move writes one entry, or the
+// one settings record, so two people reordering at once don't overwrite each other's list.
+const ordOf=s=>num(s.ord)||s.t||0;
+const byOrd=(a,b)=>ordOf(a)-ordOf(b);
+const shopRank=()=>{const a=(S.settings.listorder||{}).shops;return Array.isArray(a)?a.filter(x=>typeof x==='string'):[]};
+function shopKeys(keys){
+  const r=shopRank().map(norm),i=k=>{const n=r.indexOf(norm(k));return n<0?Infinity:n};
+  return keys.slice().sort((a,b)=>{const p=i(a),q=i(b);return p!==q?Math.sign(p-q):((!a)-(!b)||a.localeCompare(b))});
+}
+let listOrd=false;
+function moveEntry(id,dir){
+  const s=S.shopping[id];if(!s||s.done)return;
+  const k=shopOf(s),g=shop().filter(x=>!x.done&&shopOf(x)===k).sort(byOrd);
+  const i=g.findIndex(x=>x.id===id),j=i+dir;if(i<0||j<0||j>=g.length)return;
+  const a=ordOf(g[j]),b=g[j+dir]?ordOf(g[j+dir]):a+dir*6e4,o=(a+b)/2;
+  if(o!==a&&o!==b){put('shopping',{...s,ord:o});return}
+  // no room left between the two: number the group again, with the move applied
+  g.splice(i,1);g.splice(j,0,s);const t0=ordOf(g[0]);g.forEach((x,n)=>put('shopping',{...x,ord:t0+n*6e4}));
+}
+function moveShop(k,dir){
+  const open=shop().filter(x=>!x.done);
+  const all=shopKeys([...new Set([...shopRank(),...open.map(shopOf)])]);
+  const vis=all.filter(x=>open.some(s=>shopOf(s)===x&&inView(s)));
+  const i=vis.indexOf(k),j=i+dir;if(i<0||j<0||j>=vis.length)return;
+  const rest=all.filter(x=>x!==k),p=rest.indexOf(vis[j]);rest.splice(dir<0?p:p+1,0,k);
+  put('settings',{id:'listorder',shops:rest.slice(0,80)});
+}
+const ARR=d=>'<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="'+(d<0?'M6 15l6-6 6 6':'M6 9l6 6 6-6')+'"/></svg>';
+const mvBtns=(attr,extra,what,i,n)=>'<span class="mvb"><button type="button" class="star" '+attr+'="up"'+extra+' aria-label="Move '+esc(what)+' up"'+(i===0?' disabled':'')+'>'+ARR(-1)+'</button>'
+  +'<button type="button" class="star" '+attr+'="dn"'+extra+' aria-label="Move '+esc(what)+' down"'+(i===n-1?' disabled':'')+'>'+ARR(1)+'</button></span>';
+// after a move the list is drawn again: put focus back on the arrow that was tapped (or its twin at the end)
+function refocus(...sels){requestAnimationFrame(()=>requestAnimationFrame(()=>{
+  for(const sel of sels){const b=[...$('#slist').querySelectorAll(sel)].find(x=>!x.disabled);if(b){b.focus({preventScroll:true});return}}}))}
 // suggestions under the search bar: pantry items that match, and the typed text as something new
 function renderAdd(){
   const el=$('#sadd'),v=$('#sq').value.trim();
@@ -2159,15 +2201,16 @@ function openAdd(itemId,typed){
 }
 function renderList(){
   renderAdd();
-  const L=shop().sort((a,b)=>(a.done-b.done)||(a.t||0)-(b.t||0));
+  const L=shop().sort((a,b)=>(a.done-b.done)||byOrd(a,b));
   const lastTxt=it=>{const ms=it&&mainStore(it);if(!ms)return'';const pr=ms.price||+it.price||0;
     return'Last bought'+(ms.date?' '+fdate(ms.date):'')+' at '+ms.name+(pr?' · '+eur(pr)+(perU(it)!=='pc'?'/'+perU(it):''):'')};
-  const row=s=>{const it=itOfS(s),e=estS(s);return'<div class="row'+(s.done?' done':'')+'" data-id="'+esc(s.id)+'"><label class="chk"><input type="checkbox" data-a="tick"'+(s.done?' checked':'')+' aria-label="Got it"></label>'
+  // pos: [index, group size] when the row gets arrows (reorder mode, open entries)
+  const row=(s,pos)=>{const it=itOfS(s),e=pos?null:estS(s);return'<div class="row'+(s.done?' done':'')+'" data-id="'+esc(s.id)+'"><label class="chk"><input type="checkbox" data-a="tick"'+(s.done?' checked':'')+' aria-label="Got it"></label>'
     +'<button type="button" class="nm nm2" data-a="edit">'+esc(s.name)
     +((sAmt(s)||s.note)?'<small>'+esc([sAmt(s),s.note].filter(Boolean).join(' · '))+'</small>':'')
     +'<small>'+esc(lastTxt(it)||'Not bought before')+'</small></button>'
     +(e!=null?'<span class="pr" style="white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--mut)">≈ '+eur(e)+'</span>':'')
-    +'<button type="button" class="x" data-a="rm" aria-label="Remove '+esc(s.name)+'">Remove</button></div>'};
+    +(pos?mvBtns('data-a','',s.name,pos[0],pos[1]):'<button type="button" class="x" data-a="rm" aria-label="Remove '+esc(s.name)+'">Remove</button>')+'</div>'};
   // shop filter: the named shops on the list; entries for "Anywhere" show under every shop
   const shops=[...new Set(L.map(shopOf).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
   for(const f of [...listF])if(!shops.includes(f))listF.delete(f);if(shops.length<2)listF.clear();
@@ -2177,12 +2220,18 @@ function renderList(){
   const V=L.filter(s=>inView(s)&&(!sq||norm(s.name).includes(sq)));
   const open=V.filter(x=>!x.done),inB=V.filter(x=>x.done),done=inB.length;
   const groups={};for(const s of open){const k=shopOf(s);(groups[k]=groups[k]||[]).push(s)}
-  const keys=Object.keys(groups).sort((a,b)=>(!a)-(!b)||a.localeCompare(b));
+  const keys=shopKeys(Object.keys(groups));
   const sub=g=>{const x=sumS(g);return x.c?' · ≈ '+eur(x.t):''};
+  // reorder mode: only without a search, and only when there is something to move
+  const canOrd=!sq&&open.length>1;if(!canOrd)listOrd=false;
+  const ob=$('#sord');ob.hidden=!canOrd;ob.setAttribute('aria-pressed',listOrd);ob.querySelector('span').textContent=listOrd?'Done':'Reorder';
+  const gName=k=>k?'At '+k:'Anywhere';
   let h='';
+  if(listOrd)h+='<p class="note" style="margin:12px 2px 0">Use the arrows to move items'+(keys.length>1?', or whole shops':'')+'. Tap Done when finished.</p>';
   if(sq&&!V.length&&L.length)h+='<p class="mut" style="margin:14px 2px 0">Nothing on the list matches “'+esc($('#sq').value.trim())+'”.</p>';
-  h+=L.length?keys.map(k=>(keys.length>1||k?'<div class="shopgrp">'+(k?'At '+esc(k):'Anywhere')+esc(sub(groups[k]))+'</div>':'')+groups[k].map(row).join('')).join('')
-    +(inB.length?'<div class="shopgrp">In the basket'+esc(sub(inB))+'</div>'+inB.map(row).join(''):''):'<div class="empty">The list is empty.</div>';
+  h+=L.length?keys.map((k,ki)=>(keys.length>1||k?'<div class="shopgrp"><span>'+esc(gName(k)+(listOrd?'':sub(groups[k])))+'</span>'+(listOrd&&keys.length>1?mvBtns('data-g',' data-k="'+esc(k)+'"',k?k:'Anywhere',ki,keys.length):'')+'</div>':'')
+      +groups[k].map((s,i,a)=>row(s,listOrd?[i,a.length]:null)).join('')).join('')
+    +(inB.length?'<div class="shopgrp">In the basket'+esc(sub(inB))+'</div>'+inB.map(s=>row(s)).join(''):''):'<div class="empty">The list is empty.</div>';
   // the whole list's figures are in the header; how they're worked out goes here
   const T=sumS(L.filter(x=>!x.done)),B=sumS(L.filter(x=>x.done)),k=T.n-T.c;
   let q=T.c?'Based on the last price you paid'+(k?'. '+k+' item'+(k>1?'s have':' has')+' no price yet and '+(k>1?'aren’t':'isn’t')+' counted':'')+'.':T.n?'No prices yet. They come from the receipts you add.':'';
@@ -2195,12 +2244,17 @@ function renderList(){
   $('#sugg').innerHTML=sg.length?'<h2>Out or running low</h2><div class="sugg">'+sg.map(i=>'<button type="button" data-sid="'+esc(i.id)+'">+ '+esc(i.name)+'</button>').join('')+'</div>'+(sg.length>1?'<button type="button" class="ghost wide" data-sid="*">Add all '+sg.length+'</button>':''):'';
 }
 $('#sshare').addEventListener('click',()=>shareList());
+$('#sord').addEventListener('click',()=>{listOrd=!listOrd;renderList()});
 $('#sfilt').addEventListener('click',e=>{const b=e.target.closest('[data-st]');if(!b)return;const v=b.dataset.st;
   if(!v)listF.clear();else if(listF.has(v))listF.delete(v);else listF.add(v);renderList()});
 // ticked entries in view: Clear and Put in pantry act on what the shop filter shows
 const tickedS=()=>shop().filter(s=>s.done&&inView(s));
 $('#slist').addEventListener('click',e=>{
+  const g=e.target.closest('[data-g]');
+  if(g){const k=g.dataset.k||'',d=g.dataset.g,q='.shopgrp [data-k="'+CSS.escape(k)+'"]';moveShop(k,d==='up'?-1:1);refocus(q+'[data-g="'+d+'"]',q);return}
   const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a;
+  if(a==='up'||a==='dn'){const id=b.closest('.row').dataset.id,r='.row[data-id="'+CSS.escape(id)+'"] ';
+    moveEntry(id,a==='up'?-1:1);refocus(r+'[data-a="'+a+'"]',r+'.mvb button');return}
   if(a==='clear'){for(const s of tickedS()){del('shopping',s.id);logEv('cleared',{itemId:s.itemId,name:s.name,listId:s.id,store:ownStore(s)||null})}return}
   // the entry's amount when it has one (converted to the item's unit), else one of it
   if(a==='stock'){let n=0;for(const s of tickedS()){const it=itOfS(s),st=ownStore(s)?{name:ownStore(s),date:today()}:null,sq=sQty(s);let nx,q;
@@ -2604,12 +2658,12 @@ function sharePlanTxt(p,o){
   return L.join('\n');
 }
 // the entries the List tab shows: shop filter and search applied
-function listInView(){const sq=norm($('#sq').value);return shop().filter(s=>inView(s)&&(!sq||norm(s.name).includes(sq))).sort((a,b)=>(a.t||0)-(b.t||0))}
+function listInView(){const sq=norm($('#sq').value);return shop().filter(s=>inView(s)&&(!sq||norm(s.name).includes(sq))).sort(byOrd)}
 function shareListTxt(o){
   const V=listInView(),open=V.filter(s=>!s.done),got=V.filter(s=>s.done);
   const line=s=>{const e=o.price?estS(s):null;return'- '+[s.name,sAmt(s),s.note].filter(Boolean).join(' · ')+(e!=null?' (≈ '+eur(e)+')':'')};
   const groups={};for(const s of open){const k=shopOf(s);(groups[k]=groups[k]||[]).push(s)}
-  const keys=Object.keys(groups).sort((a,b)=>(!a)-(!b)||a.localeCompare(b));
+  const keys=shopKeys(Object.keys(groups));
   const L=['Shopping list'];
   for(const k of keys){L.push('');if(keys.length>1||k)L.push(k?'At '+k:'Anywhere');L.push(...groups[k].map(line))}
   if(!open.length)L.push('','Nothing left to buy.');
@@ -2940,6 +2994,7 @@ $('#hlist').addEventListener('click',e=>{if(e.target.id==='hmore'){hShow+=200;re
 const TABS=['pantry','add','list','meals','history'];
 function route(){
   const h=location.hash.slice(1),was=cur;cur=TABS.includes(h)?h:'pantry';document.body.dataset.tab=cur;
+  if(cur!=='list')listOrd=false;
   if(was==='pantry'&&cur!=='pantry'&&pendN()){const n=pendN();toast(n+' pantry change'+(n>1?'s are':' is')+' not saved yet',[['Save',savePend]])}
   for(const t of TABS){$('#v-'+t).hidden=t!==cur;$('#t-'+t).classList.toggle('on',t===cur)}
   if(cur==='meals'&&!curPlan){const l=Object.values(S.plans).sort((a,b)=>b.t-a.t)[0];if(l)curPlan=l.id}
