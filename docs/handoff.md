@@ -17,7 +17,9 @@ This file adds where things stand, what's open, and what tripped us up before.
   the artifact, so republish `tools/lookup.py` whenever it changes.
 - **Location** (city, usual shop) is the `settings/home` document, set on the Meals tab.
   It is never in code.
-- **Live version:** matches `main` (17 December 2026):
+- **Live version:** artifact version 38 (27 December 2026): `main` after #26 plus #27,
+  shopping list reordering (branch `claude/stoic-edison-ekj62i`, see "Reorder the shopping
+  list" below). Once #27 is merged, live matches `main` again. Before that, `main` had
   everything up to #25, the Fresh herbs category (see "Product categories" below). Before
   that, #23 kept Claude calls within the per-request image limit (see "Image limit per Claude
   call" below), #21 brought product categories
@@ -434,6 +436,29 @@ when this was built, so it follows the recommendations there:
   allow `web-share`), whether Copy reaches the clipboard, and whether the WhatsApp and Email links
   open. Ask the owner which ones work there.
 - **Smoke checks:** "share". Screenshots `9-*`.
+
+## Reorder the shopping list (added 25 December 2026)
+
+- **What:** the owner asked to move items up and down. A "Reorder" pill sits beside Share in the
+  List heading. While it's on (the pill reads "Done"), open rows show up and down arrows in place of
+  the price and Remove, and when there's more than one shop group each group heading gets arrows
+  too.
+  - Items move within their shop group. To move an item to another shop, change its shop in the
+    entry sheet.
+  - Basket rows have no arrows.
+  - It's hidden while searching or when fewer than two entries are open, and it turns off when you
+    leave the tab.
+- **Data:**
+  - Shopping entries get an optional `ord`. The sort key is `ordOf(s) = ord || t`, so old entries
+    keep their added order and new ones land at the bottom.
+  - A move writes only the moved entry: the midpoint between its new neighbours, or a minute past
+    the end. If there's no room left between two entries, the group is numbered again.
+  - Shop group order is `settings/listorder` `{shops:[...]}`, where `''` is Anywhere. Shops not in
+    the array go after it, A to Z, with Anywhere last.
+  - Moves aren't logged in History.
+- **Code:** `ordOf`, `byOrd`, `shopKeys`, `moveEntry`, `moveShop` and `mvBtns` sit next to
+  `inView`. The shared list text (`listInView`, `shareListTxt`) follows the same order.
+- **Smoke checks:** "reorder the list". Screenshots `10-reorder-*`.
 
 ## Look up now (added 27 November 2026, artifact version 20)
 

@@ -855,6 +855,85 @@ async def main():
         check(not await page.is_visible("#sshare"), "no Share on an empty list")
         await page.evaluate("l => { const s = JSON.parse(localStorage.getItem('pm-local')); s.shopping = l; localStorage.setItem('pm-local', JSON.stringify(s)) }", saved_list)
 
+        print("reorder the list")
+        T0 = 1796000000000
+        seed = {
+            "r-a": {"id": "r-a", "name": "Apples", "t": T0, "done": False},
+            "r-b": {"id": "r-b", "name": "Bread", "t": T0 + 1000, "done": False},
+            "r-c": {"id": "r-c", "name": "Carrots", "t": T0 + 2000, "done": False},
+            "r-d": {"id": "r-d", "name": "Dates", "t": T0 + 3000, "done": False, "store": "Shop B"},
+            "r-e": {"id": "r-e", "name": "Eggs", "t": T0 + 4000, "done": True, "doneAt": T0 + 5000},
+        }
+        await page.evaluate("l => { const s = JSON.parse(localStorage.getItem('pm-local')); s.shopping = l; delete (s.settings || {}).listorder; localStorage.setItem('pm-local', JSON.stringify(s)) }", seed)
+        await load("#list")
+        names = lambda: page.evaluate("[...document.querySelectorAll('#slist .row:not(.done) .nm')].map(b => b.firstChild.textContent)")
+        groups = lambda: page.evaluate("[...document.querySelectorAll('#slist .shopgrp')].map(g => g.textContent.trim())")
+        got = await names()
+        check(got == ["Dates", "Apples", "Bread", "Carrots"], f"seeded list: Shop B, then anywhere in added order ({got})")
+        check(await page.is_visible("#sord") and await page.locator("#slist .mvb").count() == 0, "Reorder sits in the heading; no arrows until it's on")
+        hy = await page.evaluate("[document.querySelector('#v-list h2').getBoundingClientRect(), document.getElementById('sord').getBoundingClientRect(), document.getElementById('sshare').getBoundingClientRect()].map(r => Math.round(r.top + r.height / 2))")
+        check(abs(hy[0] - hy[1]) < 6 and abs(hy[1] - hy[2]) < 3, f"Reorder and Share line up with the heading ({hy})")
+        await page.click("#sord")
+        check(await page.get_attribute("#sord", "aria-pressed") == "true" and "Done" in await page.inner_text("#sord"), "Reorder turns into Done")
+        check(await page.locator("#slist .row:not(.done) [data-a=rm]").count() == 0 and await page.locator("#slist .row:not(.done) .mvb").count() == 4, "open rows swap Remove for arrows")
+        check(await page.locator("#slist .row.done .mvb").count() == 0, "basket rows have no arrows")
+        anywhere = [n for n in await names() if n != "Dates"]
+        first, last = anywhere[0], anywhere[-1]
+        fid = next(k for k, v in seed.items() if v["name"] == first)
+        lid = next(k for k, v in seed.items() if v["name"] == last)
+        check(await page.is_disabled(f'#slist .row[data-id="{fid}"] [data-a=up]') and await page.is_disabled(f'#slist .row[data-id="{lid}"] [data-a=dn]'), "the first can't go up, the last can't go down")
+        await page.screenshot(path=str(OUT / "10-reorder-390.png"))
+        await page.set_viewport_size({"width": 320, "height": 700})
+        await page.screenshot(path=str(OUT / "10-reorder-320.png"))
+        await page.set_viewport_size({"width": 390, "height": 844})
+        await page.emulate_media(color_scheme="dark")
+        await page.screenshot(path=str(OUT / "10-reorder-dark.png"))
+        await page.emulate_media(color_scheme="light")
+        await page.click('#slist .row[data-id="r-c"] [data-a=up]')
+        await page.wait_for_timeout(100)
+        check(await page.evaluate("document.activeElement && document.activeElement.closest('.row') && document.activeElement.closest('.row').dataset.id") == "r-c", "focus stays on the moved row's arrow")
+        await page.click('#slist .row[data-id="r-c"] [data-a=up]')
+        await page.wait_for_timeout(150)
+        got = [n for n in await names() if n != "Dates"]
+        check(got == ["Carrots", "Apples", "Bread"], f"Carrots moved to the top ({got})")
+        sh = (await state())["shopping"]
+        check(isinstance(sh["r-c"].get("ord"), (int, float)) and "ord" not in sh["r-a"] and "ord" not in sh["r-b"], "a move writes only the moved entry")
+        await page.click('#slist .row[data-id="r-a"] [data-a=dn]')
+        await page.wait_for_timeout(150)
+        got = [n for n in await names() if n != "Dates"]
+        check(got == ["Carrots", "Bread", "Apples"], f"Apples moved down ({got})")
+        g0 = await groups()
+        check(len(g0) == 3 and g0[0].startswith("At Shop B") and g0[1].startswith("Anywhere"), f"shops A to Z, then Anywhere, then the basket ({g0})")
+        await page.click('#slist .shopgrp [data-k=""][data-g=up]')
+        await page.wait_for_timeout(150)
+        g1 = await groups()
+        check(g1[0].startswith("Anywhere") and g1[1].startswith("At Shop B"), f"a whole shop moves up ({g1})")
+        lo = ((await state()).get("settings") or {}).get("listorder") or {}
+        check(lo.get("shops") == ["", "Shop B"], f"shop order is saved ({lo})")
+        await page.click("#sshare")
+        tx = await page.input_value("#shtx")
+        check(tx.index("Carrots") < tx.index("Bread") < tx.index("Apples") < tx.index("Dates"), "shared list follows the order")
+        await page.click("#shx")
+        await load("#list")
+        got = await names()
+        check(got == ["Carrots", "Bread", "Apples", "Dates"], f"order kept after a reload ({got})")
+        check(await page.get_attribute("#sord", "aria-pressed") == "false" and await page.locator("#slist .row:not(.done) [data-a=rm]").count() == 4, "a reload starts outside reorder mode")
+        await page.click("#sord")
+        await page.click("#sord")
+        check(await page.locator("#slist .mvb").count() == 0 and await page.locator("#slist .row:not(.done) [data-a=rm]").count() == 4, "Done brings back Remove")
+        await page.click("#sord")
+        await page.fill("#sq", "a")
+        await page.wait_for_timeout(100)
+        check(not await page.is_visible("#sord") and await page.locator("#slist .mvb").count() == 0, "no reordering while searching")
+        await page.fill("#sq", "")
+        await page.fill("#sq", "Figs")
+        await page.press("#sq", "Enter")
+        await page.click("#aok")
+        await page.wait_for_timeout(150)
+        got = [n for n in await names() if n != "Dates"]
+        check(got[-1] == "Figs", f"something new goes to the bottom ({got})")
+        await page.evaluate("l => { const s = JSON.parse(localStorage.getItem('pm-local')); s.shopping = l; delete s.settings.listorder; localStorage.setItem('pm-local', JSON.stringify(s)) }", saved_list)
+
         print("unsaved pantry changes")
         await load("#pantry")
         s = await state()
