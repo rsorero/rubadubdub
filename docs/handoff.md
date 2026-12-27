@@ -17,7 +17,9 @@ This file adds where things stand, what's open, and what tripped us up before.
   the artifact, so republish `tools/lookup.py` whenever it changes.
 - **Location** (city, usual shop) is the `settings/home` document, set on the Meals tab.
   It is never in code.
-- **Live version:** matches `main` (17 December 2026):
+- **Live version:** artifact version 38 (27 December 2026): `main` after #26 plus #27,
+  shopping list reordering (branch `claude/stoic-edison-ekj62i`, see "Reorder the shopping
+  list" below). Once #27 is merged, live matches `main` again. Before that, `main` had
   everything up to #25, the Fresh herbs category (see "Product categories" below). Before
   that, #23 kept Claude calls within the per-request image limit (see "Image limit per Claude
   call" below), #21 brought product categories
