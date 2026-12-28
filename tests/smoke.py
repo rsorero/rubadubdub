@@ -29,7 +29,7 @@ threading.Thread(target=SERVER.serve_forever, daemon=True).start()
 URL = f"http://127.0.0.1:{SERVER.server_address[1]}/index.html"
 
 STATE = json.loads((FIX / "state.json").read_text())
-REPLIES = {k: json.loads((FIX / f"{k}.json").read_text()) for k in ("plan", "options", "tweak", "products", "receipt", "expiry", "cats")}
+REPLIES = {k: json.loads((FIX / f"{k}.json").read_text()) for k in ("dish", "plan", "options", "tweak", "products", "receipt", "expiry", "cats")}
 TODAY = datetime.date.today()
 OPT_BEST = next(m["title"] for m in REPLIES["options"]["meals"] if m["rank"] == 1)
 
@@ -60,6 +60,7 @@ window.claude = { use: async (name) => {
               : prompt.includes('Sort these household pantry items') ? 'cats'
               : prompt.includes('Read this supermarket receipt') ? 'receipt'
               : prompt.includes('grocery products I bought') ? 'products'
+              : prompt.includes('THE DISH I WANT') ? 'dish'
               : prompt.includes('different options for one') ? 'options' : 'plan';
     const text = JSON.stringify(window.__R[key]);
     // Stream it like the real thing: many chunks, each with the text so far. Record which spinner is
@@ -1340,6 +1341,66 @@ window.__send = (fromCache) => { for (const c in window.__snaps) window.__snaps[
         await live.evaluate("__send(false)")
         check(await dot() == "View only", "indicator says view only for someone who can't edit")
         await live.close()
+
+        print("a dish to a shopping list")
+        await page.evaluate("s => localStorage.setItem('pm-local', s)", json.dumps(STATE))
+        await load("#list")
+        await page.click("#sdish")
+        await page.wait_for_timeout(300)
+        check(await page.is_visible("#pdish") and not await page.is_visible("#pslot"), "Shop for a dish opens the dish field on Meals")
+        await page.click("#pgo")
+        check("Type the dish" in await page.inner_text("#pstat"), "an empty dish is asked for")
+        await page.fill("#pdish", "Lasagne")
+        await page.fill("#pdsv", "4")
+        await page.click("#popts > summary")
+        check(await page.is_visible("#pnote") and not await page.is_visible("#puse"), "options that don't apply to a dish are hidden")
+        await page.click("#popts > summary")
+        await page.evaluate("scrollTo(0, 0)")
+        await page.screenshot(path=str(OUT / "11a-dish.png"))
+        await page.click("#pgo")
+        await page.wait_for_selector("#dpgo")
+        prompt = await page.evaluate("window.__prompts[window.__prompts.length-1]")
+        check("Lasagne" in prompt and "Servings: 4." in prompt and '"shop":"1 pc","basic":false' in prompt, "dish prompt has the dish, servings and shopping fields")
+        ticks = await page.evaluate("[...document.querySelectorAll('.dp')].map(l => [l.querySelector('span').firstChild.data, l.querySelector('input').checked])")
+        check(ticks == [["Lasagne sheets", True], ["Beef mince", True], ["Onion", True], ["Dried oregano", False], ["Chopped tomatoes (tin)", False], ["Garlic", False]], f"missing things ticked, basics and stock not ({ticks!r})")
+        await page.wait_for_timeout(700)
+        await page.screenshot(path=str(OUT / "11b-dish-list.png"))
+        await page.emulate_media(color_scheme="dark")
+        await page.set_viewport_size({"width": 320, "height": 700})
+        await page.screenshot(path=str(OUT / "11c-dish-list-320-dark.png"))
+        await page.emulate_media(color_scheme="light")
+        await page.set_viewport_size({"width": 390, "height": 844})
+        await page.click(".dp >> nth=2")
+        await page.click(".dp >> nth=3")
+        await page.click(".dp >> nth=5")
+        check(await page.inner_text("#dpgo") == "Add 4 to the list", "button counts what is ticked")
+        n0 = len((await state())["shopping"])
+        await page.click("#dpgo")
+        await page.wait_for_timeout(300)
+        L = {x["name"]: x for x in (await state())["shopping"].values()}
+        check(len(L) == n0 + 4 and "Onion" not in L, "only ticked things are added")
+        check((L["Beef mince"]["qty"], L["Beef mince"]["unit"]) == (500, "g") and (L["Lasagne sheets"]["qty"], L["Lasagne sheets"]["unit"]) == (1, "pack"), "list uses shop amounts")
+        check(L["Garlic"]["itemId"] == "i-garlic" and "for Lasagne" in L["Garlic"]["note"], "a kitchen item is listed as that item, with the dish as note")
+        card = page.locator("#pout article >> nth=0")
+        check("3 to buy" in await card.inner_text() and "Basics to check" in await card.inner_text(), "recipe card separates basics")
+        await card.screenshot(path=str(OUT / "11d-dish-card.png"))
+        await card.locator("[data-a=dishlist]").click()
+        check(await page.locator(".dp input:disabled").count() == 4, "things already listed can't be added twice")
+        await page.click("#dpx")
+        check(await card.locator("ol").is_visible(), "See recipe opens the recipe")
+        await card.locator("[data-a=tweak]").click()
+        await page.click("#twgo")
+        await page.wait_for_timeout(400)
+        prompt = await page.evaluate("window.__prompts[window.__prompts.length-1]")
+        check('"basic":true' in prompt and '"shop" is how much to pick up' in prompt, "tweaking a dish keeps its shopping fields")
+        await page.keyboard.press("Escape")
+        await load("#meals")
+        check(await page.input_value("#pdish") == "Lasagne" and await page.is_visible("#pdish"), "the dish is remembered")
+        await page.click("#pmode [data-m=one]")
+        check(await page.inner_text("#pgo") == "Suggest meals" and not await page.is_visible("#pdish"), "One meal still works as before")
+        await page.click("nav a[href='#list']")
+        await page.wait_for_timeout(300)
+        await page.screenshot(path=str(OUT / "11e-list-entry.png"))
 
         check(not errors, "no page errors " + ("" if not errors else str(errors)))
         await browser.close()

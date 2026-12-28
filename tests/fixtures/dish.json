@@ -1,0 +1,130 @@
+{
+ "meals": [
+  {
+   "day": 1,
+   "slot": "dinner",
+   "title": "Lasagne",
+   "summary": "Layered pasta with a slow-cooked beef sauce.",
+   "time_min": 95,
+   "servings": 4,
+   "equipment": [
+    "hob",
+    "oven"
+   ],
+   "uses": [
+    {
+     "id": "i-chopped-tomatoes",
+     "amount": "1 tin (400 g)",
+     "qty_used": 1,
+     "grams": 400,
+     "n100": [
+      100,
+      5,
+      10,
+      1,
+      3,
+      1,
+      1,
+      0.1
+     ]
+    },
+    {
+     "id": "i-garlic",
+     "amount": "2 cloves",
+     "qty_used": 0.1,
+     "grams": 8,
+     "n100": [
+      100,
+      5,
+      10,
+      1,
+      3,
+      1,
+      1,
+      0.1
+     ]
+    },
+    {
+     "id": "not-a-real-id",
+     "amount": "1",
+     "qty_used": 1
+    }
+   ],
+   "buy": [
+    {
+     "name": "Lasagne sheets",
+     "amount": "250 g",
+     "shop": "1 pack",
+     "basic": false,
+     "grams": 250,
+     "n100": [
+      100,
+      5,
+      10,
+      1,
+      3,
+      1,
+      1,
+      0.1
+     ]
+    },
+    {
+     "name": "Beef mince",
+     "amount": "500 g",
+     "shop": "500 g",
+     "basic": false,
+     "grams": 500,
+     "n100": [
+      100,
+      5,
+      10,
+      1,
+      3,
+      1,
+      1,
+      0.1
+     ]
+    },
+    {
+     "name": "Onion",
+     "amount": "1 large",
+     "shop": "1 pc",
+     "basic": false,
+     "grams": 150,
+     "n100": [
+      100,
+      5,
+      10,
+      1,
+      3,
+      1,
+      1,
+      0.1
+     ]
+    },
+    {
+     "name": "Dried oregano",
+     "amount": "1 tsp",
+     "shop": "1 pc",
+     "basic": true,
+     "grams": 2,
+     "n100": [
+      100,
+      5,
+      10,
+      1,
+      3,
+      1,
+      1,
+      0.1
+     ]
+    }
+   ],
+   "steps": [
+    "Fry the onion and garlic for 5 minutes.",
+    "Brown the mince, add the tomatoes and simmer for 30 minutes.",
+    "Layer with the sheets and bake for 40 minutes at 180 C."
+   ]
+  }
+ ]
+}
